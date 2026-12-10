@@ -68,7 +68,6 @@ body{background:var(--void);color:var(--ink);font-family:var(--body)}
 .card h2{font-family:var(--display);font-weight:800;font-size:22px;margin:0}
 .card h3{font-family:var(--display);font-weight:500;font-size:14px;margin:4px 0 0;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 .card p{margin:0;color:var(--muted);font-size:14px;line-height:1.5}
-#ovText{white-space:pre-line}
 .legend{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;font-size:12.5px;text-align:left;color:var(--ink)}
 .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px}
 .menu{display:flex;flex-direction:column;gap:10px;width:100%}
@@ -1392,9 +1391,7 @@ addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPrompt=e;i
 addEventListener('appinstalled',()=>{installed=true;deferredPrompt=null;lsSet('orbita-installed','1');if(!$('scrInstall').hidden)goHome();refreshInstallLink()});
 try{matchMedia('(display-mode: standalone)').addEventListener('change',()=>{installed=isStandalone()||installed;refreshInstallLink()})}catch(e){}
 if(navigator.getInstalledRelatedApps)navigator.getInstalledRelatedApps().then(a=>{if(a&&a.length){installed=true;lsSet('orbita-installed','1');if(!$('scrInstall').hidden)goHome()}}).catch(()=>{}).finally(()=>{instChecked=true;refreshInstallLink()});
-const CAN_NOTIFY=HOSTED&&'Notification' in window&&'serviceWorker' in navigator;
-const notifPerm=()=>{try{return Notification.permission}catch(e){return'denied'}};
-function refreshInstallLink(){$('goInstall').hidden=installed;const show=CAN_NOTIFY&&installed;$('goRemind').hidden=!show;if(show)$('goRemind').textContent=notifPerm()==='granted'?'Прислать тестовое уведомление':'Включить уведомления'}
+function refreshInstallLink(){$('goInstall').hidden=installed;$('goRemind').hidden=!(HOSTED&&installed&&!IS_IOS&&'Notification' in window&&'serviceWorker' in navigator)||save.remind===true&&Notification.permission==='granted'}
 
 const ICON_MINI=(x,y,s)=>`<g transform="translate(${x},${y}) scale(${s/60})"><rect width="60" height="60" rx="13" fill="url(#ig)"/><g fill="none" stroke="#b07cff" stroke-opacity=".8"><ellipse cx="30" cy="27" rx="24" ry="24"/><ellipse cx="30" cy="26" rx="15" ry="15"/><ellipse cx="30" cy="25" rx="8" ry="8"/></g><circle cx="30" cy="25" r="4" fill="#3ee6ff"/><path d="M30 38 L42 49 L33 47 L30 50 L27 47 L18 49Z" fill="#f1eeff"/></g>`;
 const DEFS=`<defs><radialGradient id="ig" cx=".5" cy=".42" r=".7"><stop offset="0" stop-color="#3b2a8f"/><stop offset="1" stop-color="#07061a"/></radialGradient>
@@ -1457,43 +1454,161 @@ $('goInstall').onclick=showInstall;
 /* ---------------- REMINDERS (only in the installed app on your own site) ---------------- */
 if(HOSTED&&'serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 function notePlayed(){if(!HOSTED||!('caches' in window))return;caches.open('orbita-state').then(c=>c.put(new URL('__last-play',location.href).href,new Response(String(Date.now())))).catch(()=>{})}
-/* Notifications. iPhone lists a web app in Settings → Notifications only after the app asks once,
-   and asking has to come from a tap, so the app shows its own card with a button that opens the system prompt. */
-const swReady=()=>Promise.race([navigator.serviceWorker.ready,new Promise((_,rej)=>setTimeout(()=>rej(new Error('sw')),6000))]);
-async function sendTest(){
-  const reg=await swReady();const tag='orbita-test-'+Date.now();
-  await reg.showNotification('Уведомления работают! 🚀',{body:'Так «Орбита» будет звать тебя в полёт.',icon:'icon-192.png',badge:'badge-96.png',tag});
-  // the system confirms the notification was shown if it is listed among the app's notifications
-  await new Promise(r=>setTimeout(r,700));let listed=null;try{const list=await reg.getNotifications({tag});listed=list.length>0}catch(e){}
-  return listed;
-}
-async function askNotifications(){
-  let perm=notifPerm();
-  if(perm==='default'){try{perm=await Notification.requestPermission()}catch(e){perm='denied'}} // opens the iPhone/Android "Allow notifications?" prompt
-  save.notifAsked=true;persist();refreshInstallLink();
-  if(perm!=='granted')return showMenu('Уведомления выключены',IS_IOS?'Включить их можно в «Настройки» → «Уведомления» → «Орбита» → «Допуск уведомлений».':'Включить их можно в настройках телефона: «Приложения» → «Орбита» → «Уведомления».',[['Главная',goHome]]);
-  showMenu('Отправляю тестовое уведомление…','Секунду.',[],{spin:true});
-  let listed;try{listed=await sendTest()}catch(e){return showMenu('Не получилось отправить','Телефон не дал игре показать уведомление. Закрой «Орбиту» полностью, открой её снова с иконки на главном экране и попробуй ещё раз.',[['Попробовать ещё раз',askNotifications],['Главная',goHome,true]])}
-  // Android: also ask the phone to wake the game about once a day for reminders
-  try{const reg=await swReady();if('periodicSync' in reg)await reg.periodicSync.register('orbita-remind',{minInterval:12*3600*1000})}catch(e){}
-  save.remind=true;persist();
-  showMenu('Пришло уведомление?',(listed===false?'Телефон не подтвердил показ уведомления. ':'Уведомление отправлено. ')+'Если баннер не появился сверху, смахни вниз от верхнего края экрана: оно будет в центре уведомлений.',
-    [['Да, пришло',()=>showMenu('Готово','Уведомления работают. Корабль будет звать тебя в полёт 🚀',[['Главная',goHome]])],
-     ['Нет',()=>showMenu('Что проверить',(IS_IOS?'1. «Настройки» → «Уведомления» → «Орбита»: включи «Допуск уведомлений» и «Баннеры».\n2. Выключи режим «Не беспокоить» или другой фокус.\n3. Игра должна быть открыта с иконки на главном экране, а не в Safari.':'1. Настройки телефона → «Приложения» → «Орбита» → «Уведомления»: включи их.\n2. Выключи режим «Не беспокоить».\n3. Игра должна быть открыта с иконки на главном экране.'),[['Прислать ещё раз',askNotifications],['Главная',goHome,true]]),true]]);
-}
-$('goRemind').onclick=askNotifications;
-// installed app, notifications never decided yet → offer them right away on launch
-function offerNotifications(){
-  if(!CAN_NOTIFY||!installed||notifPerm()!=='default'||state!=='menu'||$('scrMain').hidden)return;
-  showMenu('Включи уведомления 🔔','Корабль будет иногда звать тебя в полёт, а ещё так ты не пропустишь новое. Нажми кнопку, и телефон спросит разрешение.',[['Разрешить уведомления',askNotifications],['Позже',goHome,true]]);
-}
+$('goRemind').onclick=async()=>{
+  let perm='denied';try{perm=await Notification.requestPermission()}catch(e){}
+  if(perm!=='granted'){showMenu('Напоминания выключены','Разреши уведомления для «Орбиты» в настройках телефона, и кнопка заработает.',[['Главная',goHome]]);return}
+  const reg=await navigator.serviceWorker.ready;let periodic=false;
+  try{if('periodicSync' in reg){await reg.periodicSync.register('orbita-remind',{minInterval:12*3600*1000});periodic=true}}catch(e){}
+  try{reg.showNotification('Напоминания включены',{body:'Корабль будет звать тебя в полёт, если долго не заходишь 🚀',icon:'icon-192.png',badge:'badge-96.png',tag:'orbita-hello'})}catch(e){}
+  save.remind=true;persist();refreshInstallLink();
+  showMenu('Напоминания включены',periodic?'Если ты долго не заходишь, корабль напомнит о себе. Как часто проверять, решает сам телефон, обычно раз в день.':'Телефон не поддерживает фоновые напоминания для веб-приложений, поэтому уведомления могут не приходить.',[['Главная',goHome]]);
+};
 
-screen('scrMain');refreshInstallLink();setTimeout(offerNotifications,600);
+screen('scrMain');refreshInstallLink();
 // on every launch in a phone browser, show the guide unless the app is installed (Android waits for the installed-apps check)
 if((IS_IOS||IS_ANDROID)&&!installed){const t0=Date.now(),go=()=>{if(installed)return;if(!instChecked&&Date.now()-t0<1500)return setTimeout(go,100);if(state==='menu'&&!$('scrMain').hidden)showInstall()};setTimeout(go,350)}
 let last=performance.now();
 function loop(now){const dt=Math.min((now-last)/1000,.05);last=now;update(dt);draw(dt);requestAnimationFrame(loop)}
 requestAnimationFrame(loop);
+
+/* ===== ОРБИТА 2: админка, музыка, графика ===== */
+/* Орбита 2: реалистичная графика, музыка меню, админ-панель с Firebase (REST). */
+(()=>{
+'use strict';
+/* ===== НАСТРОЙКИ FIREBASE: впиши свои значения (см. README-ADMIN.txt) ===== */
+const CFG={apiKey:'AIzaSyCEewjLqm15zL2Cxea4i0CR9I4-HTyL4I0',databaseURL:'https://orbita-7601f-default-rtdb.firebaseio.com',adminEmail:'ooohomaimosa@gmail.com'};
+const LIVE=!!(CFG.apiKey&&CFG.databaseURL);
+const $$=(s,r=document)=>r.querySelector(s),LS=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}};
+
+/* ===== Небо-абьюзы ===== */
+const SKIES={
+ aurora:{n:'Полярное сияние',h:150,mult:2},
+ supernova:{n:'Сверхновая',h:25,mult:3},
+ hole:{n:'Чёрная дыра',h:280,mult:2,magnet:1},
+ crystal:{n:'Кристальный шторм',h:190,mult:2,shield:1},
+ plasma:{n:'Плазменная буря',h:320,mult:5}};
+let abuse=null,boostMult=1,boostMultEnd=0,magnetEnd=0;
+const now=()=>Date.now();
+
+/* ===== Графика: туманность, пыль, bloom, виньетка, небо-абьюз ===== */
+const neb=document.createElement('canvas');neb.width=neb.height=640;
+(function(){const c=neb.getContext('2d');let s=11;const r=()=>(s=(s*16807)%2147483647)/2147483647;
+ const pal=[[120,60,255],[40,120,255],[255,70,170],[40,200,220]];
+ for(let i=0;i<46;i++){const p=pal[i%4],x=r()*640,y=r()*640,R=70+r()*150,gr=c.createRadialGradient(x,y,0,x,y,R);
+  gr.addColorStop(0,`rgba(${p},.30)`);gr.addColorStop(.5,`rgba(${p},.10)`);gr.addColorStop(1,`rgba(${p},0)`);c.fillStyle=gr;c.fillRect(x-R,y-R,R*2,R*2)}})();
+const dust=Array.from({length:70},(_,i)=>({a:Math.random()*6.283,z:Math.random(),s:.4+Math.random()*1.2}));
+const sm=document.createElement('canvas'),sg=sm.getContext('2d');
+let shoot=[],flashT=0;
+function overlay(dt){
+ const t=performance.now()/1000,w=W,h=H;g.save();g.setTransform(dpr,0,0,dpr,0,0);
+ g.globalCompositeOperation='lighter';
+ g.save();g.translate(w/2,h/2);g.rotate(t*.012);g.globalAlpha=.55;const S=Math.max(w,h)*1.5;g.drawImage(neb,-S/2,-S/2,S,S);g.restore();
+ g.globalAlpha=1;
+ for(const d of dust){d.z+=dt*(state==='play'?.55:.12)*d.s;if(d.z>1){d.z=0;d.a=Math.random()*6.283}
+  const r=d.z*d.z*Math.max(w,h)*.7,x=cx+Math.cos(d.a)*r,y=cy+Math.sin(d.a)*r;g.fillStyle=`rgba(200,210,255,${d.z*.55})`;g.fillRect(x,y,d.s*d.z*2.2,d.s*d.z*2.2)}
+ if(abuse){const k=Math.min(1,(now()-abuse.start)/2000,(abuse.until-now())/2000);if(k>0)sky(abuse.sky,t,k,w,h,dt)}
+ /* bloom: уменьшенная копия кадра, поверх с увеличением */
+ const sw=Math.max(8,w/7|0),sh=Math.max(8,h/7|0);if(sm.width!==sw){sm.width=sw;sm.height=sh}
+ sg.drawImage(cv,0,0,sw,sh);g.globalAlpha=.42;g.imageSmoothingQuality='high';g.drawImage(sm,0,0,w,h);
+ g.globalAlpha=1;g.globalCompositeOperation='source-over';
+ const v=g.createRadialGradient(w/2,h/2,Math.min(w,h)*.35,w/2,h/2,Math.max(w,h)*.8);v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(3,2,14,.55)');g.fillStyle=v;g.fillRect(0,0,w,h);
+ g.restore()}
+function sky(id,t,k,w,h,dt){
+ g.globalCompositeOperation='lighter';
+ if(id==='aurora')for(let b=0;b<4;b++){const gr=g.createLinearGradient(0,0,0,h*.7);gr.addColorStop(0,'rgba(0,0,0,0)');gr.addColorStop(.5,`hsla(${130+b*45},90%,55%,${.22*k})`);gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.beginPath();g.moveTo(0,0);
+  for(let x=0;x<=w;x+=20)g.lineTo(x,h*(.18+b*.08)+Math.sin(x*.01+t*.7+b*2)*h*.07+Math.sin(x*.027-t*.4)*h*.03);g.lineTo(w,0);g.fill()}
+ else if(id==='supernova'){const p=1+Math.sin(t*3)*.1,R=Math.max(w,h)*.7*p,gr=g.createRadialGradient(cx,cy,0,cx,cy,R);gr.addColorStop(0,`rgba(255,240,200,${.55*k})`);gr.addColorStop(.25,`rgba(255,140,50,${.35*k})`);gr.addColorStop(1,'rgba(120,20,10,0)');g.fillStyle=gr;g.fillRect(0,0,w,h);
+  g.strokeStyle=`rgba(255,200,120,${.18*k})`;for(let i=0;i<18;i++){const a=i/18*6.283+t*.2;g.beginPath();g.moveTo(cx,cy);g.lineTo(cx+Math.cos(a)*R*1.3,cy+Math.sin(a)*R*1.3);g.stroke()}}
+ else if(id==='hole'){g.globalCompositeOperation='source-over';const gr=g.createRadialGradient(cx,cy,0,cx,cy,Math.min(w,h)*.35);gr.addColorStop(0,`rgba(0,0,0,${.9*k})`);gr.addColorStop(.6,`rgba(0,0,0,${.5*k})`);gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.fillRect(0,0,w,h);g.globalCompositeOperation='lighter';
+  g.save();g.translate(cx,cy);g.rotate(t*.3);for(let i=0;i<5;i++){g.strokeStyle=`hsla(${25+i*10},100%,60%,${(.35-i*.05)*k})`;g.lineWidth=5-i;g.beginPath();g.ellipse(0,0,w*(.22+i*.04),w*(.06+i*.012),0,0,6.283);g.stroke()}g.restore()}
+ else if(id==='crystal'){g.save();g.translate(w/2,h/2);for(let i=0;i<16;i++){g.rotate(.39+t*.01);const R=Math.max(w,h)*(.3+(i%5)*.08);g.fillStyle=`hsla(${185+i*6},90%,65%,${.08*k})`;g.beginPath();g.moveTo(0,0);g.lineTo(R,-R*.12);g.lineTo(R*.9,R*.14);g.fill()}g.restore()}
+ else if(id==='plasma'){for(let i=0;i<5;i++){const x=w*(.5+.45*Math.sin(t*.3+i*1.7)),y=h*(.5+.4*Math.cos(t*.23+i*2.1)),R=Math.max(w,h)*.45,gr=g.createRadialGradient(x,y,0,x,y,R);gr.addColorStop(0,`hsla(${290+i*25},100%,60%,${.3*k})`);gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.fillRect(0,0,w,h)}
+  if(Math.random()<dt*.6)flashT=.12;if(flashT>0){flashT-=dt;g.fillStyle=`rgba(220,200,255,${flashT*2.4*k})`;g.fillRect(0,0,w,h)}}
+ if(Math.random()<dt*1.5)shoot.push({x:Math.random()*w,y:Math.random()*h*.5,l:1});
+ g.strokeStyle='rgba(255,255,255,.8)';shoot=shoot.filter(s=>{s.l-=dt*1.6;s.x+=dt*700;s.y+=dt*260;g.globalAlpha=Math.max(0,s.l)*k;g.beginPath();g.moveTo(s.x,s.y);g.lineTo(s.x-80,s.y-30);g.stroke();return s.l>0});g.globalAlpha=1}
+const _draw=draw;let lt=performance.now();
+draw=function(dt){_draw(dt);overlay(dt)};
+
+/* ===== Монеты и бусты ===== */
+const _add=addCoins;addCoins=function(n){return _add(n>0?Math.round(n*(boostMult>1&&now()<boostMultEnd?boostMult:1)):n)};
+setInterval(()=>{const t=now();if(abuse&&t>abuse.until)endAbuse();
+ if(state==='play'&&t<magnetEnd)magnetT=Math.max(magnetT,Math.min(20,(magnetEnd-t)/1000))},300);
+function applyBoost(b){if(!b||!b.id||LS('o_b')==b.id||now()>b.until)return;LS('o_b',b.id);
+ if(b.type==='coins')(boostMult=b.val||2,boostMultEnd=b.until);
+ if(b.type==='life'){maxLives++;lives++;hearts()}
+ if(b.type==='shield')shield+=1;
+ if(b.type==='magnet')magnetEnd=b.until;
+ toast('🎁 Админ дал буст: '+({coins:'монеты ×'+(b.val||2),life:'+1 жизнь',shield:'щит',magnet:'магнит'}[b.type]||b.type))}
+function startAbuse(a){if(!a||!a.id||now()>a.until||(abuse&&abuse.id===a.id))return;const s=SKIES[a.sky];if(!s)return;
+ abuse={...a,start:now()};boostMult=s.mult;boostMultEnd=a.until;if(s.magnet)magnetEnd=a.until;if(s.shield)shield+=1;
+ banner('⚡ АДМИН АБЬЮЗ: '+s.n+' · монеты ×'+s.mult,'#ff4fd8');setIcon(s.h);document.title='⚡ Орбита · '+s.n}
+function endAbuse(){abuse=null;boostMult=1;setIcon(null);document.title='Орбита'}
+
+/* ===== Иконка (вкладка / iOS). Иконку на домашнем экране ОС менять не даёт ===== */
+function setIcon(h){const up=u=>{for(const l of document.querySelectorAll('link[rel=icon],link[rel=apple-touch-icon]'))l.href=u};
+ if(h===null){up(l0.i);return}const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=c.height=192;const x=c.getContext('2d');x.drawImage(im,0,0,192,192);
+  x.globalCompositeOperation='hue';x.fillStyle=`hsl(${h},90%,55%)`;x.fillRect(0,0,192,192);x.globalCompositeOperation='destination-in';x.drawImage(im,0,0,192,192);up(c.toDataURL())};im.src='icon-192.png'}
+const l0={i:'icon-192.png'};
+
+/* ===== UI: баннер и тосты сверху ===== */
+const st=document.createElement('style');st.textContent=`
+.o-top{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 10px);transform:translate(-50%,-140%);z-index:99;max-width:min(92vw,480px);padding:12px 16px;border-radius:14px;color:#fff;font:600 15px/1.35 system-ui,sans-serif;background:rgba(20,12,50,.92);border:1px solid var(--c,#8a5cff);box-shadow:0 8px 30px #0008,0 0 24px var(--c,#8a5cff);transition:transform .45s cubic-bezier(.2,.9,.2,1);backdrop-filter:blur(8px)}
+.o-top.on{transform:translate(-50%,0)}
+#oAdm{position:fixed;inset:0;z-index:100;background:rgba(5,3,20,.94);color:#eee;font:15px system-ui,sans-serif;overflow:auto;padding:calc(env(safe-area-inset-top,0px) + 14px) 14px 40px}
+#oAdm h2{margin:0 0 10px}#oAdm h3{margin:18px 0 8px;font-size:14px;color:#b9a6ff}
+#oAdm input,#oAdm select,#oAdm textarea{width:100%;box-sizing:border-box;padding:11px;border-radius:10px;border:1px solid #4a3a8f;background:#150f35;color:#fff;font:inherit;margin-bottom:8px}
+#oAdm button{padding:11px 14px;border-radius:10px;border:0;background:#6d45ff;color:#fff;font:600 14px system-ui;margin:0 6px 6px 0}
+#oAdm button.s{background:#2a2060}#oAdm button.d{background:#c2335a}
+#oMu{position:fixed;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);z-index:50;width:42px;height:42px;border-radius:50%;border:1px solid #6d45ff;background:rgba(20,12,50,.8);color:#fff;font-size:18px}`;
+document.head.appendChild(st);
+function top(txt,c,ms){const e=document.createElement('div');e.className='o-top';e.style.setProperty('--c',c);e.textContent=txt;document.body.appendChild(e);
+ requestAnimationFrame(()=>requestAnimationFrame(()=>e.classList.add('on')));const rm=()=>{e.classList.remove('on');setTimeout(()=>e.remove(),500)};e.onclick=rm;setTimeout(rm,ms)}
+const banner=(t,c)=>top(t,c||'#8a5cff',9000),toast=t=>top(t,'#ffc857',5000);
+
+/* ===== Музыка главного экрана ===== */
+const mu=new Audio('menu-music.m4a');mu.loop=true;mu.preload='auto';mu.volume=0;let unlocked=false,muOn=LS('o_mu')!=='0';
+const mb=document.createElement('button');mb.id='oMu';mb.type='button';mb.onclick=()=>{muOn=!muOn;LS('o_mu',muOn?1:0);mb.textContent=muOn?'♪':'✕'};mb.textContent=muOn?'♪':'✕';document.body.appendChild(mb);
+addEventListener('pointerdown',()=>{unlocked=true},{once:true});
+setInterval(()=>{const want=unlocked&&muOn&&state==='menu'&&!document.hidden&&!(typeof playing!=='undefined'&&playing);mb.style.display=state==='menu'?'':'none';
+ if(want){if(mu.paused)mu.play().catch(()=>{});mu.volume=Math.min(.8,mu.volume+.04)}else if(!mu.paused){mu.volume=Math.max(0,mu.volume-.08);if(mu.volume<=0)mu.pause()}},100);
+
+/* ===== Firebase REST ===== */
+const db=p=>CFG.databaseURL.replace(/\/$/,'')+'/live'+p+'.json';
+let token=null,pass=null;
+async function login(pw){const r=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key='+CFG.apiKey,{method:'POST',body:JSON.stringify({email:CFG.adminEmail,password:pw,returnSecureToken:true})});
+ const j=await r.json();if(!j.idToken)throw new Error('Неверный пароль');token=j.idToken;pass=pw;setTimeout(()=>token=null,50*60*1000)}
+async function put(p,v){if(!token)await login(pass);const r=await fetch(db(p)+'?auth='+token,{method:'PUT',body:JSON.stringify(v)});if(!r.ok)throw new Error('Запись отклонена')}
+function onLive(d){if(!d)return;const m=d.msg;if(m&&m.id&&LS('o_m')!=m.id&&now()-m.ts<600000){LS('o_m',m.id);banner('📣 '+m.text,'#59d7ff')}
+ applyBoost(d.boost);if(d.abuse)startAbuse(d.abuse)}
+async function pull(){try{onLive(await(await fetch(db(''))).json())}catch(e){}}
+if(LIVE){pull();setInterval(pull,6000);try{const es=new EventSource(db(''));es.addEventListener('put',pull);es.addEventListener('patch',pull)}catch(e){}}
+
+/* ===== Админ-панель: 5 тапов по логотипу + пароль ===== */
+let taps=0,tt;const logo=$$('.logo');
+if(logo)logo.addEventListener('click',()=>{clearTimeout(tt);if(++taps>=5){taps=0;openAdmin()}tt=setTimeout(()=>taps=0,1500)});
+function openAdmin(){if($$('#oAdm'))return;const p=document.createElement('div');p.id='oAdm';document.body.appendChild(p);
+ const close=()=>p.remove();
+ if(!LIVE){p.innerHTML='<h2>Админ-панель</h2><p>Firebase не подключён: впиши ключи в начало admin.js (см. README-ADMIN.txt). Пока можно проверить эффекты только у себя.</p><div id="b"></div>';panel(p,false);return}
+ p.innerHTML='<h2>Вход админа</h2><input id="pw" type="password" placeholder="Пароль"><button id="go">Войти</button><button class="s" id="x">Закрыть</button><div id="er" style="color:#ff7a9c"></div>';
+ $$('#x',p).onclick=close;$$('#go',p).onclick=async()=>{try{await login($$('#pw',p).value);p.innerHTML='';panel(p,true)}catch(e){$$('#er',p).textContent=e.message}}}
+function panel(p,online){const send=async(path,v,ok)=>{try{if(online)await put(path,v);else{path==='/boost'?applyBoost(v):path==='/abuse'?startAbuse(v):0}toast(ok)}catch(e){toast('Ошибка: '+e.message)}};
+ const id=()=>now().toString(36);
+ p.insertAdjacentHTML('beforeend',`<h2>Админ-панель ${online?'🟢':'⚪ локально'}</h2>
+ <h3>Сообщение всем игрокам</h3><textarea id="mt" rows="2" maxlength="140" placeholder="Текст (до 140 символов)"></textarea><button id="ms">Отправить всем</button>
+ <h3>Бусты всем игрокам</h3><button data-b="coins:2">Монеты ×2</button><button data-b="coins:5">Монеты ×5</button><button data-b="life:1">+1 жизнь</button><button data-b="shield:1">Щит</button><button data-b="magnet:1">Магнит</button>
+ <select id="bd"><option value="1">на 1 минуту</option><option value="5" selected>на 5 минут</option><option value="15">на 15 минут</option><option value="60">на 1 час</option></select>
+ <h3>Админ абьюз (меняет небо и иконку)</h3><select id="as">${Object.entries(SKIES).map(([k,v])=>`<option value="${k}">${v.n} · ×${v.mult}</option>`).join('')}</select>
+ <select id="ad"><option value="1">1 минута</option><option value="5" selected>5 минут</option><option value="15">15 минут</option><option value="30">30 минут</option></select>
+ <button id="as1">Запустить абьюз</button><button class="d" id="as0">Остановить</button>
+ <h3>Сервис</h3><button class="d" id="cl">Очистить сообщение</button><button class="s" id="x">Закрыть</button>`);
+ const mins=()=>+$$('#bd',p).value*60000;
+ $$('#ms',p).onclick=()=>{const t=$$('#mt',p).value.trim();if(t)send('/msg',{id:id(),text:t,ts:now()},'Отправлено')};
+ p.querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>{const[ty,v]=b.dataset.b.split(':');send('/boost',{id:id(),type:ty,val:+v,until:now()+mins()},'Буст запущен')});
+ $$('#as1',p).onclick=()=>send('/abuse',{id:id(),sky:$$('#as',p).value,until:now()+$$('#ad',p).value*60000},'Абьюз запущен');
+ $$('#as0',p).onclick=()=>{if(online)put('/abuse',null);endAbuse();toast('Остановлено')};
+ $$('#cl',p).onclick=()=>online&&put('/msg',null);$$('#x',p).onclick=()=>p.remove()}
+})();
+
 })();
 </script>
 
