@@ -85,9 +85,9 @@ select option{background:#14122e}
 .chips-row{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none;touch-action:pan-x}
 .chips-row::-webkit-scrollbar{display:none}
 .fchip{flex:none;font:600 12px var(--body);padding:7px 12px;border-radius:999px;border:1px solid var(--edge);background:transparent;color:var(--ink);cursor:pointer}
-.fchip.on{background:var(--line);border-color:var(--line);color:var(--void)}
+.fchip.lock{opacity:.55}.fchip.on{background:var(--line);border-color:var(--line);color:var(--void)}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.seg{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--edge);border-radius:12px;overflow:hidden}
+.seg{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid var(--edge);border-radius:12px;overflow:hidden}
 .seg button{font:700 13px var(--body);padding:9px 4px;background:transparent;color:var(--ink);border:0;cursor:pointer}
 .seg button+button{border-left:1px solid var(--edge)}
 .seg button.on{background:var(--bass);color:var(--void)}
@@ -183,7 +183,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
     <h1 class="logo">Орбита</h1>
     <p>Лети по туннелю, лови басы в такт музыке, собирай монеты и прокачивай корабль.</p>
     <div class="menu">
-      <button class="big primary" id="goLib" type="button">Медиатека<small id="libCount">мелодии и 3 сложности</small></button>
+      <button class="big primary" id="goLib" type="button">Медиатека<small id="libCount">мелодии и 4 сложности</small></button>
       <button class="big" id="goOwn" type="button">Своя музыка<small>Песня или видео с телефона</small></button>
       <button class="big" id="goShop" type="button">Ангар<small>Улучшения и окраска корабля</small></button>
     </div>
@@ -200,6 +200,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
     <div class="top"><button class="back" type="button" data-home>← Главная</button></div>
     <div class="top"><h2>Медиатека</h2><button type="button" class="btn ghost small" id="addOpen" hidden>+ Добавить трек</button></div>
     <input id="libSearch" type="search" placeholder="Поиск: название, автор, инструмент" autocomplete="off">
+    <div class="chips-row" id="libWorlds"></div>
     <div class="chips-row" id="libCats"></div>
     <div class="row2"><select id="libInst" aria-label="Инструмент"></select><select id="libAuthor" aria-label="Автор"></select></div>
     <div class="seg" id="libDiff"></div>
@@ -248,6 +249,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 <input type="file" id="fileVideo" accept="video/*" hidden>
 
 <script>
+addEventListener('error',e=>{if(window.__oOk)return;if(!document.getElementById('oCrash')){const d=document.createElement('div');d.id='oCrash';d.style.cssText='position:fixed;left:12px;right:12px;bottom:12px;z-index:9999;background:#2a1030;color:#fff;border:1px solid #ff5470;border-radius:14px;padding:12px;font:14px system-ui';d.innerHTML='Игра обновилась не до конца. <button style="margin-left:8px;padding:8px 12px;border-radius:10px;border:0;background:#6d45ff;color:#fff" onclick="(async()=>{try{for(const k of await caches.keys())await caches.delete(k);for(const r of await navigator.serviceWorker.getRegistrations())await r.unregister()}catch(e){}location.reload()})()">Починить</button>';document.body.appendChild(d)}});
 (()=>{
 const cv=document.getElementById('game'),g=cv.getContext('2d');
 const $=id=>document.getElementById(id);
@@ -294,7 +296,9 @@ function renderPlanet(R,tex,o={}){
   return c;
 }
 let bgKey='';
-function buildBg(){
+function buildBg(){try{buildBg0()}catch(e){try{fallbackBg()}catch(e2){}}}
+function fallbackBg(){BGS=Math.ceil(Math.hypot(W,H)*1.05);const c=document.createElement('canvas');c.width=c.height=Math.min(1400,BGS);const b=c.getContext('2d'),r=mulberry(5),q=c.width;const gr=b.createLinearGradient(0,0,q,q);gr.addColorStop(0,'#05040f');gr.addColorStop(.5,'#12093a');gr.addColorStop(1,'#040812');b.fillStyle=gr;b.fillRect(0,0,q,q);for(let i=0;i<500;i++){b.globalAlpha=.3+r()*.7;b.fillStyle='#fff';b.fillRect(r()*q,r()*q,1+r()*1.5,1+r()*1.5)}b.globalAlpha=1;bg=c;bgKey=''}
+function buildBg0(){
   BGS=Math.ceil(Math.hypot(W,H)*1.05);const s=Math.ceil(BGS*Math.min(dpr,1.5)),key=Math.round(s/40);
   if(bg&&key===bgKey)return;bgKey=key;
   bg=document.createElement('canvas');bg.width=bg.height=s;const b=bg.getContext('2d'),r=mulberry(7);
@@ -436,6 +440,30 @@ const SONGS=[
    'D5:.25 C#5:.25 C5:.25 B4:.25 C5:.25 B4:.25 A#4:.25 A4:.25 G#4:.25 G4:.25 F#4:.25 F4:.25 E4:.25 F4:.25 F#4:.25 G4:.25|'+
    'G#4:.25 A4:.25 A#4:.25 B4:.25 C5:.25 C#5:.25 D5:.25 D#5:.25 E5:.25 F5:.25 E5:.25 D#5:.25 E5:.25 F5:.25 E5:.25 D#5:.25|'+
    'E5:.25 D#5:.25 D5:.25 C#5:.25 C5:.25 B4:.25 A#4:.25 A4:.25 G#4:.25 A4:.25 B4:.25 C5:.25 E5:1'),
+ SG({title:'Row, Row, Row Your Boat',by:'Народная',tags:['Детские','Народные мира'],inst:'flute',drums:'soft',bpm:116,meter:3,oct:12},'C C C G C C G C',
+   'C4:1.5 C4:1.5|C4 D4:.5 E4:1.5|E4 D4:.5 E4 F4:.5|G4:3|C5:.5 C5:.5 C5:.5 G4:.5 G4:.5 G4:.5|E4:.5 E4:.5 E4:.5 C4:.5 C4:.5 C4:.5|G4 F4:.5 E4 D4:.5|C4:3'),
+ SG({title:'Amazing Grace',by:'Народная',tags:['Народные мира','Колыбельные'],inst:'organ',drums:'soft',bpm:90,meter:3},'C C C C F C C C C C G C',
+   'R:2 G4|C5:2 E5:.5 C5:.5|E5:2 D5|C5:2 A4|G4:2 G4|C5:2 E5:.5 C5:.5|E5:2 G5|G5:2 E5|G5:2 E5:.5 C5:.5|E5:2 D5|C5:3'),
+ SG({title:'Greensleeves',by:'Английская народная',tags:['Народные мира','Классика'],inst:'guitar',drums:'soft',bpm:108,meter:3},'Am Am Am G G Am E E Am Am Am G G Am E Am',
+   'R:2 A4|C5:2 D5|E5:1.5 F5:.5 E5|D5:2 B4|G4:1.5 A4:.5 B4|C5:2 A4|A4:1.5 G#4:.5 A4|B4:2 G#4|E4:2 A4|C5:2 D5|E5:1.5 F5:.5 E5|D5:2 B4|G4:1.5 A4:.5 B4|C5:1.5 B4:.5 A4|G#4:1.5 F#4:.5 G#4|A4:3'),
+ SG({title:'Scarborough Fair',by:'Английская народная',tags:['Народные мира','Колыбельные'],inst:'strings',drums:'soft',bpm:100,meter:3},'Am Am Am Am Am Am G Am',
+   'A4:3|A4:2 A4|E5:2 E5|E5:1.5 D5:.5 R|E5 D5 C5|B4:2 A4|E5:3|A4:3'),
+ SG({title:'Camptown Races',by:'Фостер',tags:['Народные мира'],inst:'brass',bpm:136,oct:12},'C C C G C C G C',
+   'G4:.5 G4:.5 E4 G4 A4|G4 E4 C4:2|C4:.5 D4:.5 E4 D4:.5 C4:.5 D4|E4:.5 D4:.5 C4 C4:2|G4:.5 G4:.5 E4 G4 A4|G4 E4 C4:2|C4:.5 D4:.5 E4 D4:.5 C4:.5 D4|E4:.5 D4:.5 C4 C4:2'),
+ SG({title:'Калинка',by:'Русская народная',tags:['Русские','Народные мира'],inst:'accordion',bpm:150,meter:2},'Am Am Am E Am Am Dm E Am',
+   'E5:.5 E5:.5 E5:.5 E5:.5|D5:.5 C5:.5 B4:1|C5:.5 C5:.5 C5:.5 C5:.5|B4:.5 A4:.5 G#4:1|A4:.5 B4:.5 C5:.5 D5:.5|E5:1 E5:1|F5:.5 E5:.5 D5:.5 C5:.5|B4:1 E4:1|A4:2'),
+ SG({title:'Во поле берёзонька стояла',by:'Русская народная',tags:['Русские'],inst:'flute',drums:'soft',bpm:96},'Am Am Am Am Am Am E Am',
+   'E4 A4 A4 B4|C5 B4 A4:2|E4 A4 A4 B4|C5 D5 E5:2|E5 D5 C5 B4|C5 B4 A4:2|G#4 A4 B4 G#4|A4:4'),
+ SG({title:'Эй, ухнем',by:'Русская народная',tags:['Русские'],inst:'brass',bpm:104,oct:0},'Dm Dm Dm Dm Dm Bb Dm Dm',
+   'D4 D4 F4 A4|A4:2 G4:2|F4 F4 E4 D4|D4:4|A4 A4 C5 D5|D5:2 C5:2|A4 G4 F4 E4|D4:4'),
+ SG({title:'Свадебный марш',by:'Мендельсон',tags:['Классика','Праздничные'],inst:'brass',bpm:112,oct:12},'C C C C C F F G C',
+   'R:3 G4|C5:1.5 C5:.5 C5 E5|G5:3 E5|C5:1.5 C5:.5 C5 E5|G5:3 G4|A4:1.5 A4:.5 A4 C5|F5:3 D5|B4:1.5 B4:.5 B4 D5|G5:4'),
+ SG({title:'Joy to the World',by:'Гендель',tags:['Праздничные','Классика'],inst:'bells',bpm:120,oct:12},'C C C G C F C C G C',
+   'C5:2 B4:1.5 A4:.5|G4:3 F4|E4:2 C4:2|D4:3 D4|E4:3 E4|F4:3 F4|G4:2 R:.5 A4:.5 B4:.5 C5:.5|C5:1.5 B4:.5 A4:1.5 G4:.5|G4:1.5 F4:.5 E4:1.5 D4:.5|C4:4'),
+ SG({title:'Ave Maria (тема)',by:'Шуберт',tags:['Классика','Колыбельные'],inst:'strings',drums:'soft',bpm:84,meter:3},'C C F C G C F C',
+   'E4:2 G4|C5:3|B4:2 A4|G4:3|E4:2 G4|A4:2 G4|F4:2 E4|D4:3'),
+ SG({title:'Ёлочка',by:'Бекман',tags:['Детские','Праздничные'],inst:'bells',bpm:120,meter:3,oct:12},'C C G C C F G C',
+   'G4 E4:2|G4 E4:2|G4 E4 C4|D4:3|F4 D4:2|F4 D4:2|F4 D4 B3|C4:3'),
 ];
 SONGS.forEach(S=>{S.meter=S.meter||4;S.drums=S.drums||'pop';S.bars.forEach(b=>{let pos=0;b.ev={};for(const[m,l]of b.mel){if(m)(b.ev[Math.round(pos*4)]=b.ev[Math.round(pos*4)]||[]).push([m+S.oct,l]);pos+=l}b.sum=pos})});
 const tone=(ch,k)=>ch.root+({r:0,t:ch.third,f:7,o:12}[k]);
@@ -462,6 +490,10 @@ function initAudio(){
 const mbAt=t=>mAnchor+(t-aAnchor)*rate/BEAT;
 const tAtBeat=b=>aAnchor+(b-mAnchor)*BEAT/rate;
 const latency=()=>A?(A.outputLatency||A.baseLatency||0):0;
+/* audio clock with a safety net: if the phone freezes the AudioContext clock, the ship keeps flying on the wall clock */
+let _ct={a:-1,p:0,v:0};
+function ctime(){if(!A)return 0;const a=A.currentTime,p=performance.now();if(a!==_ct.a){_ct.a=a;_ct.p=p;_ct.v=a;return a}
+  if(p-_ct.p>250){if(state==='play'&&A.state!=='running'&&!_ct.r){_ct.r=1;try{A.resume().catch(()=>{})}catch(e){}setTimeout(()=>_ct.r=0,1500)}return _ct.v+(p-_ct.p)/1000}return a}
 function setRate(r){const now=A.currentTime;mAnchor=mbAt(now);aAnchor=now;rate=r;if(srcNode)srcNode.playbackRate.setValueAtTime(r,now)}
 function env(gn,t,a,peak,dec){gn.gain.setValueAtTime(0,t);gn.gain.linearRampToValueAtTime(peak,t+a);gn.gain.exponentialRampToValueAtTime(.0001,t+a+dec)}
 function kick(t,v){const o=A.createOscillator(),gn=A.createGain();o.frequency.setValueAtTime(110,t);o.frequency.exponentialRampToValueAtTime(48,t+.1);env(gn,t,.002,v,.18);o.connect(gn);gn.connect(musicBus);o.start(t);o.stop(t+.25)}
@@ -512,7 +544,7 @@ function schedule(){
 }
 let idleT=0;
 function idleAudio(){clearTimeout(idleT);idleT=setTimeout(()=>{if(A&&!playing&&A.state==='running')A.suspend()},3500)}
-async function wake(){initAudio();clearTimeout(idleT);if(A.state!=='running'){try{await A.resume()}catch(e){}}}
+async function wake(){initAudio();clearTimeout(idleT);if(A.state!=='running'){try{await Promise.race([A.resume(),new Promise(r=>setTimeout(r,1500))])}catch(e){}}}
 async function startMusic(song){
   await wake();
   if(srcNode){try{srcNode.stop()}catch(e){}srcNode=null}
@@ -525,7 +557,7 @@ async function startMusic(song){
     srcNode.connect(shelf);shelf.connect(musicBus);srcNode.start(st);
     aAnchor=st;mAnchor=-song.offset/BEAT;
   }else{BEAT=60/song.bpm;aAnchor=now+.15;mAnchor=0;nextStep=0}
-  playing=true;
+  playing=true;_ct.a=-1;
 }
 function stopMusic(){if(!A)return;playing=false;idleAudio();const now=A.currentTime;musicBus.gain.setTargetAtTime(0,now,.08);if(srcNode){const s=srcNode;srcNode=null;try{s.stop(now+.5)}catch(e){}}}
 function beatPhase(){if(!A||!playing||state==='paused')return performance.now()/500%1;const b=mbAt(A.currentTime-latency());return((b%1)+1)%1}
@@ -589,7 +621,34 @@ const DIFF=[
   {name:'Легко', speed:5,  rocks:.2, gap:2.4, ringEvery:6,jump:[.5,.85],mul:1,curve:.032},
   {name:'Норма', speed:6.5,rocks:.38,gap:1.95,ringEvery:4,jump:[.7,1.2],mul:1.5,curve:.046},
   {name:'Сложно',speed:8.5,rocks:.6, gap:1.55,ringEvery:3,jump:[.9,1.6],mul:2.2,curve:.062},
+  {name:'Невозможно',speed:11,rocks:.9,gap:1.12,ringEvery:2,jump:[1.15,2.1],mul:3.4,curve:.085},
 ];
+
+/* ---------------- WORLDS: planets of the Solar System, each with its own asteroids, basses and sky; they open in order ---------------- */
+const WORLDS=[
+  {name:'Земля',sub:'Где всё началось',hue:265,tint:null,rock:['#4a2b2a','#ff8a5c'],sty:'rock',bass:['#bff7ff','#3ee6ff','62,230,255']},
+  {name:'Меркурий',sub:'Выжженные кратеры',hue:32,tint:'rgba(120,80,20,.16)',rock:['#3b3a40','#d4cfc2'],sty:'rock',bass:['#fff1b8','#ffc83e','255,200,62'],pl:{c1:[150,146,140],c2:[84,80,78],bands:0,n:6}},
+  {name:'Венера',sub:'Ядовитые облака',hue:48,tint:'rgba(200,140,30,.2)',rock:['#5b3f1d','#ffd27a'],sty:'blob',bass:['#fff6d0','#ffe27a','255,226,122'],pl:{c1:[246,214,150],c2:[198,142,70],bands:5,n:3}},
+  {name:'Марс',sub:'Красная пустыня',hue:8,tint:'rgba(150,40,20,.2)',rock:['#5a2216','#ff6a3c'],sty:'rock',bass:['#ffe0d2','#ff8fb3','255,143,179'],pl:{c1:[200,100,60],c2:[120,50,34],bands:0,n:5}},
+  {name:'Юпитер',sub:'Гигант в полосах',hue:24,tint:'rgba(160,100,50,.18)',rock:['#5a4531','#f1d2a6'],sty:'blob',bass:['#dffbff','#46e0ff','70,224,255'],pl:{c1:[236,206,168],c2:[176,110,76],bands:9,n:4}},
+  {name:'Сатурн',sub:'Ледяные кольца',hue:52,tint:'rgba(200,170,80,.16)',rock:['#6c6046','#fff0c2'],sty:'ice',bass:['#e9fff6','#7dffb0','125,255,176'],pl:{c1:[240,224,170],c2:[190,160,100],bands:6,n:3,ring:1}},
+  {name:'Уран',sub:'Кристальный лёд',hue:186,tint:'rgba(40,160,170,.18)',rock:['#235a63','#a6f6ff'],sty:'ice',bass:['#fff1ff','#ff7ad9','255,122,217'],pl:{c1:[170,240,244],c2:[110,200,214],bands:3,n:2}},
+  {name:'Нептун',sub:'Штормы и ветер',hue:226,tint:'rgba(30,50,170,.22)',rock:['#1c2b66','#6f98ff'],sty:'ice',bass:['#fff6d6','#ffd166','255,209,102'],pl:{c1:[90,130,255],c2:[30,60,170],bands:6,n:5}},
+  {name:'Плутон',sub:'На краю системы',hue:292,tint:'rgba(100,40,150,.2)',rock:['#43324f','#e6cfff'],sty:'rock',bass:['#e6fff3','#b6ff6b','182,255,107'],pl:{c1:[210,190,180],c2:[120,96,96],bands:0,n:6}},
+];
+const WPL={};
+function worldPlanet(id){const w=WORLDS[id];if(!w.pl)return null;if(WPL[id])return WPL[id];
+  const p=w.pl,mix=(a,b,t)=>a.map((v,i)=>v*(1-t)+b[i]*t);
+  WPL[id]=renderPlanet(60,(x,y,z)=>{const t=fbm3(x*p.n,y*p.n,z*p.n+id,5);const bd=p.bands?(.5+.5*Math.sin(y*p.bands*1.6+t*3.2)):t;return mix(p.c1,p.c2,Math.max(0,Math.min(1,bd)))},{atm:id===2||id>=5?[200,220,255]:null,amb:.05,tilt:p.ring?-.3:0});return WPL[id]}
+function drawWorldBack(WD,id){
+  if(WD.tint){g.fillStyle=WD.tint;g.fillRect(0,0,W,H)}
+  const pl=worldPlanet(id);if(!pl)return;
+  const R=Math.min(W,H)*.2,px=W*.8+Math.sin(clock*.05)*4,py=H*.15+Math.cos(clock*.04)*3,sc=R*2/(pl.width*.87);
+  if(WD.pl.ring){g.save();g.translate(px,py);g.rotate(-.3);g.strokeStyle='rgba(235,215,170,.55)';for(let k=0;k<5;k++){g.lineWidth=R*.05;g.beginPath();g.ellipse(0,0,R*(1.35+k*.09),R*(.34+k*.02),0,Math.PI,TAU);g.stroke()}g.restore()}
+  g.globalAlpha=.92;g.drawImage(pl,px-pl.width*sc/2,py-pl.height*sc/2,pl.width*sc,pl.height*sc);g.globalAlpha=1;
+  if(WD.pl.ring){g.save();g.translate(px,py);g.rotate(-.3);g.strokeStyle='rgba(235,215,170,.6)';for(let k=0;k<5;k++){g.lineWidth=R*.05;g.beginPath();g.ellipse(0,0,R*(1.35+k*.09),R*(.34+k*.02),0,0,Math.PI);g.stroke()}g.restore()}
+}
+const worldOpen=i=>i===0||!!(save.wdone&&save.wdone[i-1]);
 const ZP=1.25,ZFAR=22,RW=1,RP=.78,RINGS=36,SECT=16;
 function angDiff(a,b){let d=((a-b)%TAU+TAU)%TAU;return d>Math.PI?d-TAU:d}
 /* Takes bass beats (with notes) + bonuses, gives them reachable but scattered angles, then adds asteroids that never block the way */
@@ -728,7 +787,7 @@ async function analyzeSong(buf,name,say){
 
 
 /* ---------------- SAVE, COINS, UPGRADES ---------------- */
-let save={coins:0,up:{},skin:'base',skins:['base'],best:{},diff:1};
+let save={coins:0,up:{},skin:'base',skins:['base'],best:{},diff:1,world:0,wdone:{}};
 try{save=Object.assign(save,JSON.parse(localStorage.getItem('orbita-v3')||'{}'))}catch(e){}
 const persist=()=>{try{localStorage.setItem('orbita-v3',JSON.stringify(save))}catch(e){}};
 const UPG=[
@@ -802,7 +861,7 @@ document.querySelectorAll('[data-home]').forEach(b=>b.onclick=goHome);
 $('goLib').onclick=()=>{renderLib();screen('scrLib')};
 $('goShop').onclick=()=>{renderShop();screen('scrShop')};
 $('goOwn').onclick=()=>pickFile();
-$('libCount').textContent=`${SONGS.length} мелодий · 3 сложности`;
+$('libCount').textContent=`${SONGS.length} мелодий · 4 сложности`;
 
 /* library */
 let dbCap=null,assetsCap=null,userCap=null,myId=null,isOwnerV=false,utracks=[],sharedState='loading';
@@ -828,7 +887,10 @@ let libOrder=[];
 function fillAuthors(){const cur=lib.author,authors=[...new Set([...SONGS.map(s=>s.by),...utracks.map(t=>t.author).filter(Boolean)])].sort((a,b)=>a.localeCompare(b,'ru'));
   $('libAuthor').innerHTML='<option value="">Все авторы</option>'+authors.map(a=>`<option${a===cur?' selected':''}>${esc(a)}</option>`).join('');
   $('catList').innerHTML=[...new Set(['Поп','Рок','Рэп','Электроника','Джаз','Русские',...utracks.map(t=>t.category).filter(Boolean)])].map(c=>`<option value="${esc(c)}">`).join('')}
+function renderWorlds(){const el=$('libWorlds');el.innerHTML=WORLDS.map((w,i)=>`<button type="button" class="fchip wchip${(save.world||0)===i?' on':''}${worldOpen(i)?'':' lock'}" data-w="${i}">${worldOpen(i)?'':'🔒 '}${w.name}</button>`).join('');
+  el.onclick=e=>{const b=e.target.closest('[data-w]');if(!b)return;const i=+b.dataset.w;if(!worldOpen(i)){window.O_toast&&window.O_toast('Пройди любой уровень в мире «'+WORLDS[i-1].name+'», чтобы открыть '+WORLDS[i].name);return}save.world=i;persist();renderWorlds()}}
 function renderLib(){
+  renderWorlds();
   [...$('libDiff').children].forEach((b,i)=>b.classList.toggle('on',i===save.diff));
   const q=lib.q;
   libOrder=SONGS.map((s,i)=>i).filter(i=>{const s=SONGS[i];
@@ -1137,7 +1199,7 @@ async function start(arg){
   objs=map.objs.map(o=>Object.assign({},o));
   state='starting';notePlayed();
   await startMusic(map.song);
-  pa=cam;tilt=0;dist=prevDist=mbAt(A.currentTime-latency())*map.U;basses=0;maxLives=3+lvU('life');lives=maxLives;inv=1;
+  pa=cam;tilt=0;dist=prevDist=mbAt(ctime()-latency())*map.U;basses=0;maxLives=3+lvU('life');lives=maxLives;inv=1;
   shield=lvU('start')?1+lvU('shd'):0;magnetT=0;boost=false;parts=[];conf=[];waves=[];pops=[];edge=null;
   $('bass').textContent=0;$('lvLabel').textContent=custom?`Своя музыка · ${DIFF[map.di].name}`:`${DIFF[curDi].name}`;$('song').textContent=`♪ ${map.title}`;hearts();$('chips').innerHTML='';lastChips='';
   state='play';$('overlay').hidden=true;$('hud').hidden=false;$('wallet').hidden=true;
@@ -1224,7 +1286,7 @@ function win(){
   let btns;
   if(custom)btns=[['Ещё раз',again],['Другая музыка',pickFile,true],['Главная',goHome,true]];
   else{
-    const k=curSi+'-'+curDi;save.best[k]=Math.max(save.best[k]||0,st);persist();
+    const k=curSi+'-'+curDi;save.best[k]=Math.max(save.best[k]||0,st);{const w0=save.world||0;save.wdone=save.wdone||{};if(!save.wdone[w0]){save.wdone[w0]=1;if(w0+1<WORLDS.length)setTimeout(()=>toast('Открыт мир: '+WORLDS[w0+1].name),2500)}}persist();
     const order=libOrder.length?libOrder:SONGS.map((s,i)=>i),pos=order.indexOf(curSi),next=order[(pos+1)%order.length];
     btns=[['Следующая',()=>start({si:next,di:curDi})],['Ещё раз',again,true],['Главная',goHome,true]];
   }
@@ -1252,7 +1314,7 @@ function update(dt){
     else{cam+=dt*.12;if(state==='won'&&Math.random()<dt*8)confetti(2,true)}
     return;
   }
-  const mb=mbAt(A.currentTime-latency());
+  const mb=mbAt(ctime()-latency());
   prevDist=dist;dist=Math.max(dist,mb*map.U);const moved=dist-prevDist;
   if(boost&&mb>=boostEnd){endBoost();sfx('end')}
   const kdir=(keys.ArrowLeft||keys.KeyA?1:0)-(keys.ArrowRight||keys.KeyD?1:0);
@@ -1323,12 +1385,12 @@ function draw(dt){
   g.save();if(shake>.3)g.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake);
   buildBend(viewDist-ZP);
   {const[fx,fy]=centre(ZFAR);g.save();g.translate(cx+(fx-cx)*.12,cy+(fy-cy)*.12);g.rotate(-cam+clock*.01);g.drawImage(bg,-BGS/2,-BGS/2,BGS,BGS);g.restore()}
-  const hue=265-prog*85;
+  const WD=WORLDS[save.world||0],hue=WD.hue-prog*85;drawWorldBack(WD,save.world||0);
   const off=(viewDist/.6)%1,base=Math.floor(viewDist/.6);
   const zs=[];for(let i=0;i<=RINGS;i++)zs.push(.5+(i-off)*.6);
   for(let i=RINGS-1;i>=0;i--){
     const z1=zs[i],z2=zs[i+1];if(z1<=.3)continue;const fog=Math.max(0,1-z1/ZFAR);
-    g.fillStyle=`hsla(${hue},60%,22%,${fog*.42})`;
+    g.fillStyle=`hsla(${window.O_NY?((i+base)%4<2?140:355):hue},60%,${window.O_NY?26:22}%,${fog*.42})`;
     for(let s=((i+base)%2+2)%2;s<SECT;s+=2){
       const a1=s/SECT*TAU,a2=(s+1)/SECT*TAU,p1=proj(a1,RW,z1),p2=proj(a2,RW,z1),p3=proj(a2,RW,z2),p4=proj(a1,RW,z2);
       g.beginPath();g.moveTo(p1[0],p1[1]);g.lineTo(p2[0],p2[1]);g.lineTo(p3[0],p3[1]);g.lineTo(p4[0],p4[1]);g.closePath();g.fill();
@@ -1356,13 +1418,14 @@ function draw(dt){
     const fog=Math.min(1,Math.max(0,(ZFAR-rz)/5))*bendVis(rz),[x,y,k]=proj(o.a,RP,rz),sz=o.s*k;
     if(fog<=.01)continue;g.globalAlpha=fog;
     if(o.t==='rock'){
-      g.save();g.translate(x,y);g.rotate((o.rot||0)+(state==='menu'?clock*(o.vr||0):0));g.fillStyle='#4a2b2a';g.strokeStyle='#ff8a5c';g.lineWidth=Math.max(1,sz*.08);
-      g.beginPath();o.shape.forEach((m,i)=>{const a=i/o.shape.length*TAU;g.lineTo(Math.cos(a)*sz*m,Math.sin(a)*sz*m)});g.closePath();g.fill();g.stroke();
+      g.save();g.translate(x,y);g.rotate((o.rot||0)+(state==='menu'?clock*(o.vr||0):0));g.fillStyle=WD.rock[0];g.strokeStyle=WD.rock[1];g.lineWidth=Math.max(1,sz*.08);
+      if(WD.sty==='blob'){g.beginPath();g.arc(0,0,sz*.95,0,TAU);g.fill();g.stroke();g.strokeStyle='rgba(255,255,255,.22)';g.lineWidth=Math.max(1,sz*.1);g.beginPath();g.arc(0,0,sz*.6,.3,2.4);g.stroke()}
+      else{g.beginPath();o.shape.forEach((m,i)=>{const a=i/o.shape.length*TAU,mm=WD.sty==='ice'?(i%2?1.12:.6):m;g.lineTo(Math.cos(a)*sz*mm,Math.sin(a)*sz*mm)});g.closePath();g.fill();g.stroke();if(WD.sty==='ice'){g.fillStyle='rgba(255,255,255,.18)';g.beginPath();g.moveTo(0,-sz*.6);g.lineTo(sz*.3,0);g.lineTo(0,sz*.2);g.closePath();g.fill()}}
       g.fillStyle='rgba(0,0,0,.35)';g.beginPath();g.arc(sz*.25,-sz*.2,sz*.22,0,TAU);g.fill();g.restore();
     }else if(o.t==='bass'){
-      const pr=sz*(1+beat*.3);glow(x,y,pr*2.6,'62,230,255');
-      g.fillStyle='#bff7ff';g.beginPath();g.arc(x,y,pr,0,TAU);g.fill();
-      g.strokeStyle='#3ee6ff';g.lineWidth=Math.max(1,pr*.18);g.beginPath();g.arc(x,y,pr*1.45,0,TAU);g.stroke();
+      const pr=sz*(1+beat*.3);glow(x,y,pr*2.6,WD.bass[2]);
+      g.fillStyle=WD.bass[0];g.beginPath();g.arc(x,y,pr,0,TAU);g.fill();
+      g.strokeStyle=WD.bass[1];g.lineWidth=Math.max(1,pr*.18);g.beginPath();g.arc(x,y,pr*1.45,0,TAU);g.stroke();
     }else if(o.t==='magnet')drawMagnet(x,y,sz*1.3);
     else if(o.t==='shield')drawShieldItem(x,y,sz*1.3,clock);
     else drawRocket(x,y,sz*1.3,clock);
@@ -1465,7 +1528,7 @@ $('instNow').onclick=async()=>{if(!deferredPrompt)return;const p=deferredPrompt;
 $('goInstall').onclick=showInstall;
 
 /* ---------------- REMINDERS (only in the installed app on your own site) ---------------- */
-if(HOSTED&&'serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+if(HOSTED&&'serviceWorker' in navigator){let rl=false;navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{r.update().catch(()=>{});setInterval(()=>r.update().catch(()=>{}),3600000)}).catch(()=>{});navigator.serviceWorker.addEventListener('controllerchange',()=>{if(rl||state==='play'||state==='paused')return;rl=true;if(navigator.serviceWorker.controller)location.reload()})}
 function notePlayed(){if(!HOSTED||!('caches' in window))return;caches.open('orbita-state').then(c=>c.put(new URL('__last-play',location.href).href,new Response(String(Date.now())))).catch(()=>{})}
 $('goRemind').onclick=async()=>{
   let perm='denied';try{perm=await Notification.requestPermission()}catch(e){}
@@ -1482,7 +1545,7 @@ screen('scrMain');refreshInstallLink();
 if((IS_IOS||IS_ANDROID)&&!installed){const t0=Date.now(),go=()=>{if(installed)return;if(!instChecked&&Date.now()-t0<1500)return setTimeout(go,100);if(state==='menu'&&!$('scrMain').hidden)showInstall()};setTimeout(go,350)}
 let last=performance.now();
 function loop(now){const dt=Math.min((now-last)/1000,.05);last=now;update(dt);draw(dt);requestAnimationFrame(loop)}
-requestAnimationFrame(loop);
+requestAnimationFrame(loop);window.__oOk=1;
 
 /* ===== ОРБИТА 2: админка, музыка, графика ===== */
 /* Орбита 2: реалистичная графика, музыка меню, админ-панель с Firebase (REST). */
@@ -1534,9 +1597,10 @@ function applyBoost(b){if(!b||!b.id||LS('o_b')==b.id||now()>b.until)return;LS('o
  if(b.type==='magnet')magnetEnd=b.until;
  toast('Админ дал буст: '+({coins:'монеты ×'+(b.val||2),life:'+1 жизнь',shield:'щит',magnet:'магнит'}[b.type]||b.type))}
 function startAbuse(a){if(!a||!a.id||now()>a.until||(abuse&&abuse.id===a.id))return;const s=SKIES[a.sky];if(!s)return;
+ if(a.at&&a.at>now()+500){sched=a;return}sched=null;
  abuse={...a,start:now()};boostMult=s.mult;boostMultEnd=a.until;if(s.magnet)magnetEnd=a.until;if(s.shield)shield+=1;
  banner('Админ-абьюз: '+s.n+' · монеты ×'+s.mult,'#ff4fd8');setIcon(s.h);document.title='Орбита · '+s.n}
-function endAbuse(){abuse=null;boostMult=1;setIcon(null);document.title='Орбита'}
+function endAbuse(){abuse=null;boostMult=1;if(!sched)setIcon(null);document.title='Орбита'}
 
 /* ===== Иконка (вкладка / iOS). Иконку на домашнем экране ОС менять не даёт ===== */
 function setIcon(h){const up=u=>{for(const l of document.querySelectorAll('link[rel=icon],link[rel=apple-touch-icon]'))l.href=u};
@@ -1553,11 +1617,12 @@ const st=document.createElement('style');st.textContent=`
 #oAdm input,#oAdm select,#oAdm textarea{width:100%;box-sizing:border-box;padding:11px;border-radius:10px;border:1px solid #4a3a8f;background:#150f35;color:#fff;font:inherit;margin-bottom:8px}
 #oAdm button{padding:11px 14px;border-radius:10px;border:0;background:#6d45ff;color:#fff;font:600 14px system-ui;margin:0 6px 6px 0}
 #oAdm button.s{background:#2a2060}#oAdm button.d{background:#c2335a}
-#oMu{position:fixed;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);z-index:300;touch-action:manipulation;width:42px;height:42px;border-radius:50%;border:1px solid #6d45ff;background:rgba(20,12,50,.8);color:#fff;font-size:18px}`;
+#oCd{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 58px);transform:translateX(-50%);z-index:120;text-align:center;padding:6px 16px;border-radius:14px;background:rgba(20,12,50,.9);border:1px solid #ff4fd8;color:#fff;font:600 12px system-ui;pointer-events:none}#oCd b{display:block;font:800 22px var(--display,system-ui);font-variant-numeric:tabular-nums}#oCd.hot{border-color:#ff3355;background:rgba(80,8,24,.92);color:#ff9aaa;animation:o-shake .12s linear infinite}@keyframes o-shake{0%{transform:translate(-50%,0)}25%{transform:translate(calc(-50% + 3px),1px)}50%{transform:translate(calc(-50% - 3px),-1px)}75%{transform:translate(calc(-50% + 2px),-2px)}}.o-role{font-style:normal;font-size:10px;padding:1px 6px;border-radius:6px;background:#8a5cff;color:#fff;font-weight:700}.o-role.own{background:#ffc857;color:#150f35}
+#oMu{position:fixed;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 84px);z-index:300;touch-action:manipulation;width:42px;height:42px;border-radius:50%;border:1px solid #6d45ff;background:rgba(20,12,50,.8);color:#fff;font-size:18px}`;
 document.head.appendChild(st);
 function top(txt,c,ms){const e=document.createElement('div');e.className='o-top';e.style.setProperty('--c',c);e.textContent=txt;document.body.appendChild(e);
  requestAnimationFrame(()=>requestAnimationFrame(()=>e.classList.add('on')));const rm=()=>{e.classList.remove('on');setTimeout(()=>e.remove(),500)};e.onclick=rm;setTimeout(rm,ms)}
-const banner=(t,c)=>top(t,c||'#8a5cff',9000),toast=t=>top(t,'#ffc857',5000);
+const banner=(t,c)=>top(t,c||'#8a5cff',9000),toast=t=>top(t,'#ffc857',5000);window.O_toast=toast;
 
 /* ===== Музыка главного экрана ===== */
 const mu=new Audio('menu-music.m4a');mu.loop=true;mu.preload='auto';mu.volume=0;let unlocked=false,muOn=LS('o_mu')!=='0';
@@ -1577,54 +1642,10 @@ let token=null,pass=null;
 async function login(pw){const r=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key='+CFG.apiKey,{method:'POST',body:JSON.stringify({email:CFG.adminEmail,password:pw,returnSecureToken:true})});
  const j=await r.json();if(!j.idToken)throw new Error('Неверный пароль');token=j.idToken;pass=pw;setTimeout(()=>token=null,50*60*1000)}
 async function put(p,v){if(!token)await login(pass);const r=await fetch(db(p)+'?auth='+token,{method:'PUT',body:JSON.stringify(v)});if(!r.ok)throw new Error('Запись отклонена')}
-function onLive(d){if(!d)return;const m=d.msg;if(m&&m.id&&LS('o_m')!=m.id&&now()-m.ts<600000){LS('o_m',m.id);msgCard(m)}
+function onLive(d){d=d||{};if(!d.abuse&&sched)sched=null;if(d.reload)doReload(d.reload);if(d.notice)showNotice(d.notice);const m=d.msg;if(m&&m.id&&LS('o_m')!=m.id&&now()-m.ts<600000){LS('o_m',m.id);msgCard(m)}
  applyBoost(d.boost);if(d.abuse)startAbuse(d.abuse)}
 async function pull(){try{onLive(await(await fetch(db(''))).json())}catch(e){}}
 if(LIVE){pull();setInterval(pull,6000);try{const es=new EventSource(db(''));es.addEventListener('put',pull);es.addEventListener('patch',pull)}catch(e){}}
-
-/* ===== Админ-панель: 5 тапов по логотипу + пароль ===== */
-let taps=0,tt;const logo=$$('.logo');
-if(logo)logo.addEventListener('click',()=>{clearTimeout(tt);if(++taps>=5){taps=0;openAdmin()}tt=setTimeout(()=>taps=0,1500)});
-function openAdmin(){if($$('#oAdm'))return;const p=document.createElement('div');p.id='oAdm';document.body.appendChild(p);
- const close=()=>p.remove();
- if(!LIVE){p.innerHTML='<h2>Админ-панель</h2><p>Firebase не подключён: впиши ключи в начало admin.js (см. README-ADMIN.txt). Пока можно проверить эффекты только у себя.</p><div id="b"></div>';panel(p,false);return}
- p.innerHTML='<h2>Вход админа</h2><input id="pw" type="password" placeholder="Пароль"><button id="go">Войти</button><button class="s" id="x">Закрыть</button><div id="er" style="color:#ff7a9c"></div>';
- $$('#x',p).onclick=close;$$('#go',p).onclick=async()=>{try{await login($$('#pw',p).value);p.innerHTML='';panel(p,true)}catch(e){$$('#er',p).textContent=e.message}}}
-function panel(p,online){const send=async(path,v,ok)=>{try{if(online)await put(path,v);else{path==='/boost'?applyBoost(v):path==='/abuse'?startAbuse(v):0}toast(ok)}catch(e){toast('Ошибка: '+e.message)}};
- const id=()=>now().toString(36);
- p.insertAdjacentHTML('beforeend',`<h2>Админ-панель · ${online?'онлайн':'локально'}</h2>
- <h3>Сообщение всем игрокам</h3><textarea id="mt" rows="2" maxlength="140" placeholder="Текст (до 140 символов)"></textarea><button id="ms">Отправить всем</button>
- <h3>Бусты всем игрокам</h3><button data-b="coins:2">Монеты ×2</button><button data-b="coins:5">Монеты ×5</button><button data-b="life:1">+1 жизнь</button><button data-b="shield:1">Щит</button><button data-b="magnet:1">Магнит</button>
- <select id="bd"><option value="1">на 1 минуту</option><option value="5" selected>на 5 минут</option><option value="15">на 15 минут</option><option value="60">на 1 час</option></select>
- <h3>Админ абьюз (меняет небо и иконку)</h3><select id="as">${Object.entries(SKIES).map(([k,v])=>`<option value="${k}">${v.n} · ×${v.mult}</option>`).join('')}</select>
- <select id="ad"><option value="1">1 минута</option><option value="5" selected>5 минут</option><option value="15">15 минут</option><option value="30">30 минут</option></select>
- <button id="as1">Запустить абьюз</button><button class="d" id="as0">Остановить</button>
- <h3>Подпись админа в сообщениях</h3><input id="an" maxlength="16" placeholder="Твой ник"><select id="ar"><option>Владелец</option><option>Админ</option></select><select id="aa">${Array.from({length:24},(_,i)=>`<option value="${i}">Аватар ${i+1}</option>`).join('')}</select>
- <h3>Выдать конкретному игроку</h3><input id="gn" placeholder="Ник игрока"><input id="gc" type="number" placeholder="Монеты"><input id="gp" type="number" placeholder="Очки"><label style="display:block;margin-bottom:8px"><input id="gvip" type="checkbox" style="width:auto"> Статус VIP</label><button id="gv">Выдать</button>
- <h3>Событие месяца: 6 пазлов + главный приз</h3><input id="em" type="month"><input id="et" maxlength="40" placeholder="Название события"><input id="es" maxlength="80" placeholder="Подзаголовок">
- <div style="display:flex;gap:8px;margin-bottom:8px"><input id="e1" type="color" value="#6d45ff" style="height:44px"><input id="e2" type="color" value="#14b8a6" style="height:44px"></div>
- ${[0,1,2,3,4,5].map(i=>`<div style="margin-bottom:10px"><input class="pn" maxlength="24" placeholder="Пазл ${i+1}: название (и аватара)"><input class="pf" type="file" accept="image/*"></div>`).join('')}
- <input id="gn2" maxlength="24" placeholder="Главный приз: название 7-го аватара"><input id="gf" type="file" accept="image/*">
- <button id="ev1">Опубликовать событие</button><button class="s" id="evl">Список событий</button><div id="evo"></div>
- <h3>Сервис</h3><button class="d" id="cl">Очистить сообщение</button><button class="s" id="x">Закрыть</button>`);
- const mins=()=>+$$('#bd',p).value*60000;
- const A0=(()=>{try{return JSON.parse(LS('o_adm'))||{}}catch(e){return{}}})();$$('#an',p).value=A0.nick||'';$$('#ar',p).value=A0.role||'Владелец';$$('#aa',p).value=A0.av||0;
- const sig=()=>{const v={nick:$$('#an',p).value.trim()||'Админ',role:$$('#ar',p).value,av:+$$('#aa',p).value};LS('o_adm',JSON.stringify(v));return v};
- $$('#gv',p).onclick=async()=>{try{const n=$$('#gn',p).value.trim().toLowerCase();if(!LIVE||!online)throw new Error('нужен вход с Firebase');const u=await J(U('/nicks/'+n));if(!u)throw new Error('ник не найден');if(!token)await login(pass);
-  const v={id:id(),coins:+$$('#gc',p).value||0,pts:+$$('#gp',p).value||0,vip:$$('#gvip',p).checked?1:0};await fetch(U('/gifts/'+u+'/'+v.id,'',token),{method:'PUT',body:JSON.stringify(v)});toast('Выдано игроку '+n)}catch(e){toast('Ошибка: '+e.message)}};
- const shrink=(f,sz,q)=>new Promise((ok,no)=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=c.height=sz;const x=c.getContext('2d'),m=Math.min(im.width,im.height);x.drawImage(im,(im.width-m)/2,(im.height-m)/2,m,m,0,0,sz,sz);ok(c.toDataURL('image/jpeg',q))};im.onerror=no;im.src=URL.createObjectURL(f)});
- $$('#ev1',p).onclick=async()=>{try{if(!online)throw new Error('нужен вход с Firebase');const m=$$('#em',p).value,fs=[...p.querySelectorAll('.pf')],ns=[...p.querySelectorAll('.pn')],gf=$$('#gf',p).files[0];
-  if(!m)throw new Error('выбери месяц');if(fs.some(f=>!f.files[0])||!gf)throw new Error('нужны 6 картинок пазлов и картинка главного приза');toast('Готовлю картинки...');
-  const[y,mo]=m.split('-').map(Number),pz=[];for(let i=0;i<6;i++){const f=fs[i].files[0];pz.push({n:ns[i].value.trim()||'Пазл '+(i+1),img:await shrink(f,600,.7),av:await shrink(f,64,.6)})}
-  const ev={title:$$('#et',p).value.trim()||'Событие',sub:$$('#es',p).value.trim(),c1:$$('#e1',p).value,c2:$$('#e2',p).value,pz,gp:{n:$$('#gn2',p).value.trim()||'Главный приз',img:await shrink(gf,360,.75),av:await shrink(gf,64,.6)},start:new Date(y,mo-1,1).getTime(),end:new Date(y,mo,1).getTime()-1,v:now()};
-  if(!token)await login(pass);const r=await fetch(U('/events/'+m,'',token),{method:'PUT',body:JSON.stringify(ev)});if(!r.ok)throw new Error('запись отклонена, проверь правила');toast('Событие опубликовано')}catch(e){toast('Ошибка: '+e.message)}};
- $$('#evl',p).onclick=async()=>{try{const k=Object.keys(await J(U('/events','shallow=true'))||{}),o=$$('#evo',p);o.innerHTML=k.length?k.map(x=>`<div style="margin:6px 0">${x} <button class="d" data-k="${x}">Удалить</button></div>`).join(''):'Событий нет';
-  o.querySelectorAll('[data-k]').forEach(b=>b.onclick=async()=>{if(!token)await login(pass);await fetch(U('/events/'+b.dataset.k,'',token),{method:'DELETE'});b.parentNode.remove()})}catch(e){toast('Ошибка: '+e.message)}};
- $$('#ms',p).onclick=()=>{const t=$$('#mt',p).value.trim();if(t)send('/msg',{id:id(),text:t,ts:now(),...sig()},'Отправлено')};
- p.querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>{const[ty,v]=b.dataset.b.split(':');send('/boost',{id:id(),type:ty,val:+v,until:now()+mins()},'Буст запущен')});
- $$('#as1',p).onclick=()=>send('/abuse',{id:id(),sky:$$('#as',p).value,until:now()+$$('#ad',p).value*60000},'Абьюз запущен');
- $$('#as0',p).onclick=()=>{if(online)put('/abuse',null);endAbuse();toast('Остановлено')};
- $$('#cl',p).onclick=()=>online&&put('/msg',null);$$('#x',p).onclick=()=>p.remove()}
 
 /* ===== Профиль, очки, серия дней, рейтинги ===== */
 const CTRY={RU:'Россия',UA:'Украина',BY:'Беларусь',KZ:'Казахстан',UZ:'Узбекистан',AZ:'Азербайджан',AM:'Армения',GE:'Грузия',MD:'Молдова',KG:'Киргизия',TJ:'Таджикистан',LV:'Латвия',LT:'Литва',EE:'Эстония',PL:'Польша',DE:'Германия',GB:'Великобритания',US:'США',TR:'Турция',FR:'Франция',ES:'Испания',IT:'Италия',IL:'Израиль',CN:'Китай',XX:'Другая страна'};
@@ -1890,6 +1911,146 @@ function openEv(){if(!EV)return;closeSheets();const P=prog(),days=Math.max(0,Mat
 const evb=document.createElement('button');evb.id='oEv';evb.type='button';evb.style.display='none';document.body.appendChild(evb);evb.onclick=openEv;
 setInterval(()=>{const show=!!EV&&now()<=EV.end&&state==='menu'&&!$('overlay').hidden&&!$('scrMain').hidden&&!document.querySelector('#oPf,#oEvS,#oShop,#oAdm,#oReg,.o-anim');evb.style.display=show?'':'none';
  if(show){if(evb.dataset.v!==String(EV.v)){evb.dataset.v=EV.v;evb.style.backgroundImage=`url(${EV.pz[0].img})`}evb.innerHTML='<span>'+Math.max(0,Math.ceil((EV.end-now())/864e5))+' дн.</span>'}},500);
+/* ===== Роли: владелец и админы ===== */
+let ADM={owner:null,list:{}},ROLES={};
+async function loadRoles(){try{const a=await J(U('/admins'));ADM={owner:a&&a.owner||null,list:a&&a.list||{}};ROLES={};if(ADM.owner&&ADM.owner.nick)ROLES[ADM.owner.nick.toLowerCase()]='Владелец';for(const n of Object.values(ADM.list))if(!ROLES[String(n).toLowerCase()])ROLES[String(n).toLowerCase()]='Админ'}catch(e){}}
+const roleOf=n=>ROLES[String(n||'').toLowerCase()]||'';
+const roleTag=n=>{const r=roleOf(n);return r?` <i class="o-role${r==='Владелец'?' own':''}">${r}</i>`:''};
+const isStaff=()=>!!PF&&(pass||(ADM.owner&&ADM.owner.uid===PF.uid)||!!ADM.list[PF.uid]);
+loadRoles();setInterval(loadRoles,120000);
+
+/* ===== Админ-панель: 5 тапов по логотипу ===== */
+async function atok(){if(pass){if(!token)await login(pass);return token}return pAuth()}
+async function W(path,v,method){const t=await atok(),r=await fetch(U(path,'',t),{method:method||'PUT',body:v===undefined?undefined:JSON.stringify(v)});if(!r.ok)throw new Error('Запись отклонена: проверь правила Firebase (README-ADMIN.txt)');return r.json().catch(()=>null)}
+let taps=0,tt;const logo=$$('.logo');
+if(logo)logo.addEventListener('click',()=>{clearTimeout(tt);if(++taps>=5){taps=0;openAdmin()}tt=setTimeout(()=>taps=0,1500)});
+function openAdmin(){if($$('#oAdm'))return;const p=document.createElement('div');p.id='oAdm';document.body.appendChild(p);const close=()=>p.remove();
+ if(!LIVE){p.innerHTML='<h2>Админ-панель</h2><p>Firebase не подключён.</p><button class="s" id="x">Закрыть</button>';$$('#x',p).onclick=close;return}
+ if(PF&&PF.uid!=='local'&&(ADM.list[PF.uid]||(ADM.owner&&ADM.owner.uid===PF.uid&&0))){p.innerHTML='';panel(p);return}
+ p.innerHTML='<h2>Вход админа</h2><p style="color:#a99fd6">Владелец входит паролем. Админы, добавленные владельцем, попадают сюда без пароля.</p><input id="pw" type="password" placeholder="Пароль владельца"><button id="go">Войти</button><button class="s" id="x">Закрыть</button><div id="er" style="color:#ff7a9c"></div>';
+ $$('#x',p).onclick=close;$$('#go',p).onclick=async()=>{try{await login($$('#pw',p).value);if(PF&&PF.uid!=='local'){await W('/admins/owner',{nick:PF.nick,uid:PF.uid});await loadRoles()}p.innerHTML='';panel(p)}catch(e){$$('#er',p).textContent=e.message}}}
+const me=()=>({nick:PF?PF.nick:'Админ',role:pass?'Владелец':'Админ',av:PF?PF.av:0,fr:PF?PF.fr||0:0});
+const fmtDT=ms=>{const d=new Date(ms-new Date(ms).getTimezoneOffset()*60000);return d.toISOString().slice(0,16)};
+const NOTICE_TPL=[['Админ-абьюз скоро','Админ-абьюз начнётся через 5 минут!','Заходи в Орбиту: монеты ×3 и особое небо.'],['Обновление','Скоро обновление игры','Через минуту игра перезагрузится у всех.'],['Новое событие','Новое событие в Орбите!','Заходи собирать награды.'],['Розыгрыш','Скоро розыгрыш!','Заходи в игру, чтобы участвовать.'],['Награда ждёт','Корабль заждался','Заходи за ежедневными наградами.']];
+function panel(p){
+ const send=async(path,v,ok)=>{try{await W(path,v);toast(ok)}catch(e){toast('Ошибка: '+e.message)}},id=()=>now().toString(36)+Math.floor(Math.random()*1e3).toString(36),$p=s=>$$(s,p);
+ p.insertAdjacentHTML('beforeend',`<h2>Админ-панель · ${pass?'владелец':'админ'}</h2><p style="color:#a99fd6;margin:0 0 8px">Сообщения идут от твоего игрового аккаунта: ${esc(PF?PF.nick:'')}</p>
+ <h3>Сообщение и уведомление всем</h3><select id="nt"><option value="">Шаблон текста…</option>${NOTICE_TPL.map((t,i)=>`<option value="${i}">${t[0]}</option>`).join('')}</select>
+ <input id="nti" maxlength="60" placeholder="Заголовок уведомления"><textarea id="mt" rows="2" maxlength="140" placeholder="Текст (до 140 символов)"></textarea>
+ <button id="ms">Показать в игре</button><button id="mn">Отправить уведомление</button><button class="s" id="mb">И то и другое</button>
+ <h3>Перезагрузить игру у всех</h3><p style="margin:0 0 8px;color:#a99fd6">У всех, кто в меню, страница обновится сразу. Тем, кто в полёте, после забега.</p><button class="d" id="rl">Перезагрузить у всех</button>
+ <h3>Бусты всем игрокам</h3><button data-b="coins:2">Монеты ×2</button><button data-b="coins:5">Монеты ×5</button><button data-b="life:1">+1 жизнь</button><button data-b="shield:1">Щит</button><button data-b="magnet:1">Магнит</button>
+ <select id="bd"><option value="1">на 1 минуту</option><option value="5" selected>на 5 минут</option><option value="15">на 15 минут</option><option value="60">на 1 час</option></select>
+ <h3>Админ-абьюз</h3><select id="as">${Object.entries(SKIES).map(([k,v])=>`<option value="${k}">${v.n} · ×${v.mult}</option>`).join('')}</select>
+ <select id="ad"><option value="1">1 минута</option><option value="5" selected>5 минут</option><option value="15">15 минут</option><option value="30">30 минут</option><option value="60">1 час</option></select>
+ <button id="as1">Запустить сейчас</button><button class="d" id="as0">Остановить / отменить</button>
+ <input id="at" type="datetime-local"><button id="as2">Запланировать на это время</button><p id="asi" style="color:#a99fd6;margin:0"></p>
+ <h3>Опросы и розыгрыши</h3><input id="pq" maxlength="140" placeholder="Вопрос или условие"><div id="po"></div><button class="s" id="pa">+ Вариант ответа</button><button id="pp">Опубликовать</button><div id="pl"></div>
+ <h3>Случайный выбор</h3><select id="rs"></select><select id="ro" hidden></select><input id="rc" type="number" placeholder="Монеты победителю (необязательно)"><button id="rg">Выбрать игрока</button><div id="rr" style="margin:6px 0"></div>
+ <textarea id="rt" rows="3" placeholder="Свой список: по варианту на строке"></textarea><button id="rl2">Выбрать из списка</button><button id="rab">Случайный админ-абьюз</button><div id="rr2" style="margin:6px 0"></div>
+ <h3>Выдать конкретному игроку</h3><input id="gn" placeholder="Ник игрока"><input id="gc" type="number" placeholder="Монеты"><input id="gp" type="number" placeholder="Очки"><label style="display:block;margin-bottom:8px"><input id="gvip" type="checkbox" style="width:auto"> Статус VIP</label><button id="gv">Выдать</button>
+ ${pass?`<h3>Админы</h3><input id="an" placeholder="Ник игрока"><button id="aadd">Добавить админом</button><div id="alist"></div>`:''}
+ <h3>Событие месяца: 6 пазлов + главный приз</h3><input id="em" type="month"><input id="et" maxlength="40" placeholder="Название события"><input id="es" maxlength="80" placeholder="Подзаголовок">
+ <div style="display:flex;gap:8px;margin-bottom:8px"><input id="e1" type="color" value="#6d45ff" style="height:44px"><input id="e2" type="color" value="#14b8a6" style="height:44px"></div>
+ ${[0,1,2,3,4,5].map(i=>`<div style="margin-bottom:10px"><input class="pn" maxlength="24" placeholder="Пазл ${i+1}: название (и аватара)"><input class="pf" type="file" accept="image/*"></div>`).join('')}
+ <input id="gn2" maxlength="24" placeholder="Главный приз: название 7-го аватара (даёт VIP)"><input id="gf" type="file" accept="image/*">
+ <button id="ev1">Опубликовать событие</button><button class="s" id="evl">Список событий</button><div id="evo"></div>
+ <h3>Сервис</h3><button class="d" id="cl">Очистить сообщение</button><button class="s" id="x">Закрыть</button>`);
+ const mins=()=>+$p('#bd').value*60000;
+ /* уведомления и сообщения */
+ $p('#nt').onchange=e=>{const t=NOTICE_TPL[e.target.value];if(t){$p('#nti').value=t[1];$p('#mt').value=t[2]}};
+ const mkMsg=()=>{const t=$p('#mt').value.trim();if(!t)throw new Error('впиши текст');return{id:id(),text:t,ts:now(),...me()}};
+ const mkNote=()=>{const b=$p('#mt').value.trim(),t=$p('#nti').value.trim()||'Орбита';if(!b&&!$p('#nti').value.trim())throw new Error('впиши текст');return{id:id(),title:t,body:b,ts:now()}};
+ $p('#ms').onclick=()=>{try{send('/live/msg',mkMsg(),'Отправлено')}catch(e){toast('Ошибка: '+e.message)}};
+ $p('#mn').onclick=()=>{try{send('/live/notice',mkNote(),'Уведомление отправлено')}catch(e){toast('Ошибка: '+e.message)}};
+ $p('#mb').onclick=()=>{try{const m=mkMsg(),n=mkNote();send('/live/msg',m,'Отправлено');send('/live/notice',n,'Уведомление отправлено')}catch(e){toast('Ошибка: '+e.message)}};
+ $p('#rl').onclick=()=>{if(confirm('Перезагрузить игру у всех игроков?'))send('/live/reload',{id:id(),ts:now()},'Перезагрузка запущена')};
+ $p('#cl').onclick=()=>send('/live/msg',null,'Сообщение убрано');$p('#x').onclick=()=>p.remove();
+ p.querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>{const[ty,v]=b.dataset.b.split(':');send('/live/boost',{id:id(),type:ty,val:+v,until:now()+mins()},'Буст запущен')});
+ /* абьюз */
+ $p('#at').value=fmtDT(now()+3600000);
+ $p('#as1').onclick=()=>send('/live/abuse',{id:id(),sky:$p('#as').value,at:0,until:now()+$p('#ad').value*60000},'Абьюз запущен');
+ $p('#as2').onclick=()=>{const at=new Date($p('#at').value).getTime();if(!at||at<now()+5000)return toast('Выбери время в будущем');send('/live/abuse',{id:id(),sky:$p('#as').value,at,until:at+$p('#ad').value*60000},'Запланировано на '+new Date(at).toLocaleString('ru-RU'))};
+ $p('#as0').onclick=async()=>{try{await W('/live/abuse',null);endAbuse();sched=null;toast('Остановлено')}catch(e){toast('Ошибка: '+e.message)}};
+ J(db('/abuse')).then(a=>{if(a&&a.at&&a.until>now())$p('#asi').textContent='Сейчас запланирован: '+SKIES[a.sky].n+' в '+new Date(a.at).toLocaleString('ru-RU')}).catch(()=>{});
+ /* опросы */
+ const po=$p('#po'),addOpt=()=>{const d=document.createElement('div');d.style.cssText='display:flex;gap:6px;align-items:center;margin-bottom:6px';d.innerHTML='<input class="pot" maxlength="60" placeholder="Вариант ответа" style="margin:0;flex:1"><label style="font-size:12px;white-space:nowrap"><input type="checkbox" class="pak" style="width:auto"> просить текст</label><button class="d" style="margin:0;padding:8px 10px">×</button>';d.querySelector('button').onclick=()=>d.remove();po.appendChild(d)};
+ addOpt();addOpt();$p('#pa').onclick=addOpt;
+ $p('#pp').onclick=()=>{const q=$p('#pq').value.trim(),opts=[...po.children].map(d=>({t:d.querySelector('.pot').value.trim(),ask:d.querySelector('.pak').checked?1:0})).filter(o=>o.t);if(!q||opts.length<2)return toast('Нужен вопрос и минимум 2 варианта');
+  send('/polls/'+id(),{q,opts,ts:now(),open:1},'Опрос опубликован').then(()=>{$p('#pq').value='';po.innerHTML='';addOpt();addOpt();loadPolls()})};
+ let POLLS={};
+ async function loadPolls(){try{POLLS=await J(U('/polls'))||{};const pl=$p('#pl');pl.innerHTML=Object.entries(POLLS).sort((a,b)=>b[1].ts-a[1].ts).map(([k,v])=>`<div style="margin:8px 0;padding:8px;border:1px solid #4a3a8f;border-radius:10px"><b>${esc(v.q)}</b> ${v.open?'':'(закрыт)'}<br><button class="s" data-r="${k}">Результаты</button><button class="s" data-c="${k}">${v.open?'Закрыть':'Открыть'}</button><button class="d" data-d="${k}">Удалить</button><div data-o="${k}"></div></div>`).join('')||'Опросов нет';
+   pl.querySelectorAll('[data-r]').forEach(b=>b.onclick=async()=>{const k=b.dataset.r,v=POLLS[k],a=await J(U('/pollans/'+k,'',await atok()))||{},c=v.opts.map(()=>0),rows=Object.values(a).sort((x,y)=>(y.ts||0)-(x.ts||0));for(const x of rows)if(c[x.o]!=null)c[x.o]++;
+    pl.querySelector(`[data-o="${k}"]`).innerHTML=v.opts.map((o,i)=>`<div>${esc(o.t)}: <b>${c[i]}</b></div>`).join('')+`<div style="margin-bottom:6px">Всего ответов: <b>${rows.length}</b></div>`+rows.map(x=>`<div style="display:flex;gap:10px;align-items:center;padding:8px;margin-bottom:5px;border-radius:10px;background:#150f35">${avH(x.av,38,x.fr)}<div style="flex:1;min-width:0"><b>${esc(x.nick||'?')}</b>${roleTag(x.nick)}<div style="color:#b9a6ff">${esc((v.opts[x.o]||{}).t||'—')}</div>${x.text?`<div style="color:#ffc857;word-break:break-word">«${esc(x.text)}»</div>`:''}</div></div>`).join('')});
+   pl.querySelectorAll('[data-c]').forEach(b=>b.onclick=async()=>{await W('/polls/'+b.dataset.c+'/open',POLLS[b.dataset.c].open?0:1);loadPolls()});
+   pl.querySelectorAll('[data-d]').forEach(b=>b.onclick=async()=>{await W('/polls/'+b.dataset.d,null);await W('/pollans/'+b.dataset.d,null);loadPolls()});
+   const rs=$p('#rs');rs.innerHTML='<option value="all">Все игроки</option>'+Object.entries(POLLS).map(([k,v])=>`<option value="${k}">Ответившие на: ${esc(v.q.slice(0,30))}</option>`).join('');
+  }catch(e){}}
+ loadPolls();
+ $p('#rs').onchange=()=>{const k=$p('#rs').value,ro=$p('#ro');ro.hidden=k==='all';if(k!=='all')ro.innerHTML='<option value="">Любой ответ</option>'+POLLS[k].opts.map((o,i)=>`<option value="${i}">Ответ: ${esc(o.t)}</option>`).join('')};
+ $p('#rg').onclick=async()=>{try{const k=$p('#rs').value;let nicks=[];
+  if(k==='all'){nicks=Object.values(await J(U('/users'))||{}).map(u=>u.nick)}
+  else{const a=await J(U('/pollans/'+k,'',await atok()))||{},o=$p('#ro').value;nicks=Object.values(a).filter(x=>o===''||String(x.o)===o).map(x=>x.nick)}
+  nicks=nicks.filter(Boolean);if(!nicks.length)return $p('#rr').textContent='Некого выбирать';const w=nicks[Math.floor(Math.random()*nicks.length)];$p('#rr').innerHTML='Победитель: <b style="color:#ffc857;font-size:20px">'+esc(w)+'</b> (из '+nicks.length+')';
+  const c=+$p('#rc').value||0;if(c>0){const u=await J(U('/nicks/'+w.toLowerCase()));if(u){const v={id:id(),coins:c,pts:0,vip:0};await W('/gifts/'+u+'/'+v.id,v);toast('Монеты отправлены победителю')}}}catch(e){toast('Ошибка: '+e.message)}};
+ $p('#rl2').onclick=()=>{const l=$p('#rt').value.split('\n').map(x=>x.trim()).filter(Boolean);$p('#rr2').innerHTML=l.length?'Выпало: <b style="color:#ffc857;font-size:20px">'+esc(l[Math.floor(Math.random()*l.length)])+'</b>':'Список пуст'};
+ $p('#rab').onclick=()=>{const k=Object.keys(SKIES),s=k[Math.floor(Math.random()*k.length)];$p('#rr2').innerHTML='Выпал абьюз: <b style="color:#ffc857;font-size:20px">'+SKIES[s].n+'</b> <button id="rgo">Запустить на 5 минут</button>';$p('#as').value=s;$p('#rgo').onclick=()=>send('/live/abuse',{id:id(),sky:s,at:0,until:now()+300000},'Абьюз запущен')};
+ /* выдача */
+ $p('#gv').onclick=async()=>{try{const n=$p('#gn').value.trim().toLowerCase(),u=await J(U('/nicks/'+n));if(!u)throw new Error('ник не найден');const v={id:id(),coins:+$p('#gc').value||0,pts:+$p('#gp').value||0,vip:$p('#gvip').checked?1:0};await W('/gifts/'+u+'/'+v.id,v);toast('Выдано игроку '+n)}catch(e){toast('Ошибка: '+e.message)}};
+ /* админы (только владелец) */
+ if(pass){const showA=async()=>{await loadRoles();$p('#alist').innerHTML=Object.entries(ADM.list).map(([u,n])=>`<div style="margin:6px 0">${esc(n)} <button class="d" data-u="${u}">Убрать</button></div>`).join('')||'Админов пока нет';$p('#alist').querySelectorAll('[data-u]').forEach(b=>b.onclick=async()=>{await W('/admins/list/'+b.dataset.u,null);showA()})};showA();
+  $p('#aadd').onclick=async()=>{try{const n=$p('#an').value.trim(),u=await J(U('/nicks/'+n.toLowerCase()));if(!u)throw new Error('такого ника нет');await W('/admins/list/'+u,n);$p('#an').value='';toast('Теперь '+n+' админ');showA()}catch(e){toast('Ошибка: '+e.message)}}}
+ /* события-пазлы */
+ const shrink=(f,sz,q)=>new Promise((ok,no)=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=c.height=sz;const x=c.getContext('2d'),m=Math.min(im.width,im.height);x.drawImage(im,(im.width-m)/2,(im.height-m)/2,m,m,0,0,sz,sz);ok(c.toDataURL('image/jpeg',q))};im.onerror=no;im.src=URL.createObjectURL(f)});
+ $p('#ev1').onclick=async()=>{try{const m=$p('#em').value,fs=[...p.querySelectorAll('.pf')],ns=[...p.querySelectorAll('.pn')],gf=$p('#gf').files[0];
+  if(!m)throw new Error('выбери месяц');if(fs.some(f=>!f.files[0])||!gf)throw new Error('нужны 6 картинок пазлов и картинка главного приза');toast('Готовлю картинки...');
+  const[y,mo]=m.split('-').map(Number),pz=[];for(let i=0;i<6;i++){const f=fs[i].files[0];pz.push({n:ns[i].value.trim()||'Пазл '+(i+1),img:await shrink(f,600,.7),av:await shrink(f,160,.75)})}
+  const ev={title:$p('#et').value.trim()||'Событие',sub:$p('#es').value.trim(),c1:$p('#e1').value,c2:$p('#e2').value,pz,gp:{n:$p('#gn2').value.trim()||'Главный приз',img:await shrink(gf,360,.75),av:await shrink(gf,160,.75)},start:new Date(y,mo-1,1).getTime(),end:new Date(y,mo,1).getTime()-1,v:now()};
+  await W('/events/'+m,ev);toast('Событие опубликовано')}catch(e){toast('Ошибка: '+e.message)}};
+ $p('#evl').onclick=async()=>{try{const k=Object.keys(await J(U('/events','shallow=true'))||{}),o=$p('#evo');o.innerHTML=k.length?k.map(x=>`<div style="margin:6px 0">${x} <button class="d" data-k="${x}">Удалить</button></div>`).join(''):'Событий нет';
+  o.querySelectorAll('[data-k]').forEach(b=>b.onclick=async()=>{await W('/events/'+b.dataset.k,null);b.parentNode.remove()})}catch(e){toast('Ошибка: '+e.message)}};
+}
+
+/* ===== Клиент: запланированный абьюз, таймер, перезагрузка, уведомления ===== */
+const cd=document.createElement('div');cd.id='oCd';cd.hidden=true;document.body.appendChild(cd);
+function iconURL(u){for(const l of document.querySelectorAll('link[rel=icon],link[rel=apple-touch-icon]'))l.href=u}
+function hourglassIcon(label,red){const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=c.height=192;const x=c.getContext('2d');
+  const gr=x.createLinearGradient(0,0,192,192);gr.addColorStop(0,red?'#5a0f2a':'#2b1a6b');gr.addColorStop(1,'#07061a');x.fillStyle=gr;x.fillRect(0,0,192,192);
+  x.fillStyle='#ffd166';x.strokeStyle='#fff3c4';x.lineWidth=7;x.lineJoin='round';x.beginPath();x.moveTo(52,22);x.lineTo(140,22);x.lineTo(108,76);x.lineTo(140,130);x.lineTo(52,130);x.lineTo(84,76);x.closePath();x.globalAlpha=.25;x.fill();x.globalAlpha=1;x.stroke();
+  x.fillStyle='#ffd166';x.beginPath();x.moveTo(66,120);x.lineTo(126,120);x.lineTo(96,90);x.closePath();x.fill();x.fillRect(93,70,6,22);
+  x.fillStyle='#fff';x.font='800 58px system-ui,sans-serif';x.textAlign='center';x.textBaseline='alphabetic';x.lineWidth=8;x.strokeStyle='#07061a';x.strokeText(label,96,180);x.fillText(label,96,180);iconURL(c.toDataURL())};im.src='icon-192.png'}
+let sched=null,lastIconLbl='';
+function cdParts(ms){const s=Math.ceil(ms/1000);if(ms>=3600000){const h=Math.floor(s/3600),m=Math.floor(s%3600/60);return{txt:h+' ч '+String(m).padStart(2,'0')+' мин',lbl:h+'ч'}}
+ const m=Math.floor(s/60),ss=s%60;return{txt:String(m).padStart(2,'0')+':'+String(ss).padStart(2,'0'),lbl:ms>=60000?m+'м':s+'с'}}
+setInterval(()=>{if(!sched){if(!cd.hidden){cd.hidden=true;if(!abuse)setIcon(null)}return}
+ const ms=sched.at-now();if(ms<=0){const a=sched;sched=null;cd.hidden=true;startAbuse({...a,at:0});return}
+ const P=cdParts(ms),n=SKIES[sched.sky]?SKIES[sched.sky].n:'';cd.hidden=false;cd.className=ms<=20000?'hot':'';
+ cd.innerHTML='<small>Админ-абьюз · '+esc(n)+'</small><b>'+P.txt+'</b>';
+ if(P.lbl!==lastIconLbl){lastIconLbl=P.lbl;hourglassIcon(P.lbl,ms<=20000)}
+ const show=state==='menu'||state==='play'||state==='paused';cd.style.display=show?'':'none'},250);
+let rlBusy=false;
+function doReload(r){if(!r||!r.id||LS('o_r')===r.id||now()-r.ts>600000||rlBusy)return;rlBusy=true;
+ const go=async()=>{if(state==='play'||state==='paused'){setTimeout(go,3000);return}LS('o_r',r.id);toast('Админ обновляет игру…');setTimeout(async()=>{try{for(const k of await caches.keys())if(k.startsWith('orbita-v'))await caches.delete(k)}catch(e){}location.reload()},1500)};go()}
+function showNotice(n){if(!n||!n.id||LS('o_n')===n.id||now()-n.ts>3600000)return;LS('o_n',n.id);
+ banner((n.title?n.title+'. ':'')+(n.body||''),'#ffc857');
+ try{if('Notification' in window&&Notification.permission==='granted'&&navigator.serviceWorker&&document.hidden)navigator.serviceWorker.ready.then(r=>r.showNotification(n.title||'Орбита',{body:n.body||'',icon:'icon-192.png',badge:'badge-96.png',tag:'orbita-notice'}))}catch(e){}}
+async function enableNotify(){let perm='denied';try{perm=await Notification.requestPermission()}catch(e){}
+ if(perm!=='granted')return toast('Разреши уведомления в настройках телефона');
+ try{const reg=await navigator.serviceWorker.ready;if('periodicSync' in reg){await reg.periodicSync.register('orbita-live',{minInterval:3600000})}reg.showNotification('Уведомления включены',{body:'Теперь ты узнаешь об админ-абьюзах и событиях',icon:'icon-192.png',badge:'badge-96.png',tag:'orbita-hello'})}catch(e){}
+ LS('o_notif','1');toast('Уведомления включены')}
+window.O_notify=enableNotify;
+
+
+/* ===== Опросы у игрока ===== */
+async function checkPoll(){if(!LIVE||!PF||PF.uid==='local'||state!=='menu'||document.querySelector('#oPoll,#oReg,#oAdm'))return;
+ try{const P=await J(U('/polls'))||{};for(const[k,v]of Object.entries(P).sort((a,b)=>a[1].ts-b[1].ts)){if(!v.open||LS('o_poll_'+k))continue;showPoll(k,v);break}}catch(e){}}
+function showPoll(k,v){const o=document.createElement('div');o.id='oPoll';o.style.cssText='position:fixed;inset:0;z-index:450;background:rgba(5,3,20,.92);display:flex;align-items:center;justify-content:center;padding:16px;font:15px system-ui;color:#eee;overflow:auto';
+ o.innerHTML='<div style="max-width:380px;width:100%;background:#150f35;border:1px solid #6d45ff;border-radius:18px;padding:18px"><h3 style="margin:0 0 12px;color:#fff;font-size:17px" id="pq"></h3><div id="pb"></div><div id="px" hidden><textarea id="pt" rows="3" maxlength="300" class="o-in" placeholder="Напиши подробнее"></textarea><button class="o-b big" id="ps">Отправить</button></div><button class="o-b" id="pc" style="background:#2a2060;margin-top:10px">Пропустить</button></div>';
+ document.body.appendChild(o);o.querySelector('#pq').textContent=v.q;let pick=-1;
+ const send=async text=>{try{const t=await pAuth();await fetch(U('/pollans/'+k+'/'+PF.uid,'',t),{method:'PUT',body:JSON.stringify({o:pick,text:text||'',nick:PF.nick,av:typeof PF.av==='string'?PF.av:PF.av,fr:PF.fr||0,ts:now()})});LS('o_poll_'+k,'1');o.remove();toast('Спасибо за ответ!')}catch(e){toast('Не удалось отправить, попробуй позже')}};
+ v.opts.forEach((op,i)=>{const b=document.createElement('button');b.className='o-b big';b.style.margin='6px 0';b.textContent=op.t;b.onclick=()=>{pick=i;if(op.ask){o.querySelector('#pb').hidden=true;o.querySelector('#pc').hidden=true;o.querySelector('#px').hidden=false;o.querySelector('#ps').onclick=()=>send(o.querySelector('#pt').value.trim())}else send('')};o.querySelector('#pb').appendChild(b)});
+ o.querySelector('#pc').onclick=()=>{LS('o_poll_'+k,'1');o.remove()}}
+setInterval(checkPoll,25000);setTimeout(checkPoll,4000);
 loadEv();setInterval(loadEv,600000);pullProg();
 })();
 

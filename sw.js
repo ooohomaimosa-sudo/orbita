@@ -1,12 +1,12 @@
 /* Орбита: service worker. Offline cache for the app files + gentle "come back and play" reminders. */
-const CACHE='orbita-v5';
+const CACHE='orbita-v6';
 const SHELL=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png','icon-maskable-512.png','apple-touch-icon.png','badge-96.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith('orbita-v')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
 // network first, so updates arrive right away; the cache keeps the game working offline
 self.addEventListener('fetch',e=>{
   const req=e.request;if(req.method!=='GET')return;const url=new URL(req.url);if(url.origin!==location.origin||/\.m4a$/.test(url.pathname))return;
-  e.respondWith(fetch(req).then(r=>{if(r.ok){const cp=r.clone();caches.open(CACHE).then(c=>c.put(req,cp))}return r}).catch(()=>caches.match(req).then(r=>r||caches.match('index.html'))));
+  e.respondWith(fetch(req,{cache:'no-cache'}).then(r=>{if(r.ok){const cp=r.clone();caches.open(CACHE).then(c=>c.put(req,cp))}return r}).catch(()=>caches.match(req).then(r=>r||caches.match('index.html'))));
 });
 const MESSAGES=[
   ['Твой корабль заждался 🚀','Двигатели прогреты, туннель открыт. Полетели?'],
@@ -37,3 +37,16 @@ self.addEventListener('notificationclick',e=>{
   e.notification.close();
   e.waitUntil(self.clients.matchAll({type:'window',includeUncontrolled:true}).then(ws=>{for(const w of ws){if('focus' in w)return w.focus()}return self.clients.openWindow('./')}));
 });
+
+// Live notices from the admin (Realtime Database): shown as a system notification even when the app is closed (Android periodic sync)
+const DB='https://orbita-7601f-default-rtdb.firebaseio.com';
+async function liveNotice(){
+  try{
+    const d=await (await fetch(DB+'/live/notice.json')).json();if(!d||!d.id||Date.now()-d.ts>6*3600*1000)return;
+    const c=await caches.open('orbita-state'),r=await c.match(stateKey('__last-notice')),last=r?await r.text():'';if(last===d.id)return;
+    await c.put(stateKey('__last-notice'),new Response(d.id));
+    await self.registration.showNotification(d.title||'Орбита',{body:d.body||'',icon:'icon-192.png',badge:'badge-96.png',tag:'orbita-notice',data:{url:'./'}});
+  }catch(_){}
+}
+self.addEventListener('periodicsync',e=>{if(e.tag==='orbita-live')e.waitUntil(liveNotice())});
+self.addEventListener('message',e=>{if(e.data&&e.data.type==='notice')e.waitUntil(self.registration.showNotification(e.data.title||'Орбита',{body:e.data.body||'',icon:'icon-192.png',badge:'badge-96.png',tag:'orbita-notice',data:{url:'./'}}))});
