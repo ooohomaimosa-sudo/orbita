@@ -25,6 +25,12 @@
       ".indexOn": ["pts", "country", "lg", "streak"],
       "$u": { ".write": "auth != null && auth.uid == $u" }
     },
+    "evprog": {
+      "$u": {
+        ".read": "auth != null && auth.uid == $u",
+        ".write": "auth != null && auth.uid == $u"
+      }
+    },
     "gifts": {
       "$u": {
         ".read": "auth != null && auth.uid == $u",
