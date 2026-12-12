@@ -85,9 +85,9 @@ select option{background:#14122e}
 .chips-row{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none;touch-action:pan-x}
 .chips-row::-webkit-scrollbar{display:none}
 .fchip{flex:none;font:600 12px var(--body);padding:7px 12px;border-radius:999px;border:1px solid var(--edge);background:transparent;color:var(--ink);cursor:pointer}
-.fchip.lock{opacity:.55}.fchip.on{background:var(--line);border-color:var(--line);color:var(--void)}
+.fchip.on{background:var(--line);border-color:var(--line);color:var(--void)}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.seg{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid var(--edge);border-radius:12px;overflow:hidden}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--edge);border-radius:12px;overflow:hidden}
 .seg button{font:700 13px var(--body);padding:9px 4px;background:transparent;color:var(--ink);border:0;cursor:pointer}
 .seg button+button{border-left:1px solid var(--edge)}
 .seg button.on{background:var(--bass);color:var(--void)}
@@ -125,6 +125,8 @@ select option{background:#14122e}
 .btn{font:600 14px var(--body);padding:11px 20px;border-radius:999px;border:1px solid var(--bass);background:var(--bass);color:var(--void);cursor:pointer}
 .btn.ghost{background:transparent;color:var(--ink);border-color:rgba(176,124,255,.5)}
 button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.o-fi{position:fixed;left:-300px;top:0;width:1px;height:1px;opacity:0;pointer-events:none}
+#ovText{white-space:pre-line}
 /* install guide: drawn phone screens with an animated tap */
 .seg.two{grid-template-columns:1fr 1fr}
 .steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:14px;counter-reset:st}
@@ -183,7 +185,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
     <h1 class="logo">Орбита</h1>
     <p>Лети по туннелю, лови басы в такт музыке, собирай монеты и прокачивай корабль.</p>
     <div class="menu">
-      <button class="big primary" id="goLib" type="button">Медиатека<small id="libCount">мелодии и 4 сложности</small></button>
+      <button class="big primary" id="goLib" type="button">Медиатека<small id="libCount">мелодии и 3 сложности</small></button>
       <button class="big" id="goOwn" type="button">Своя музыка<small>Песня или видео с телефона</small></button>
       <button class="big" id="goShop" type="button">Ангар<small>Улучшения и окраска корабля</small></button>
     </div>
@@ -200,7 +202,6 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
     <div class="top"><button class="back" type="button" data-home>← Главная</button></div>
     <div class="top"><h2>Медиатека</h2><button type="button" class="btn ghost small" id="addOpen" hidden>+ Добавить трек</button></div>
     <input id="libSearch" type="search" placeholder="Поиск: название, автор, инструмент" autocomplete="off">
-    <div class="chips-row" id="libWorlds"></div>
     <div class="chips-row" id="libCats"></div>
     <div class="row2"><select id="libInst" aria-label="Инструмент"></select><select id="libAuthor" aria-label="Автор"></select></div>
     <div class="seg" id="libDiff"></div>
@@ -209,10 +210,11 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
   </div>
   <div class="card wide" id="scrShop" hidden>
     <div class="top"><button class="back" type="button" data-home>← Главная</button></div>
-    <h2>Ангар</h2>
+    <h2>Магазин</h2>
     <div class="list" id="shopList" style="overflow:visible"></div>
     <h3>Окраска</h3>
     <div class="skins" id="skinList"></div>
+    <div id="oShopX"></div>
   </div>
   <div class="card wide" id="scrInstall" hidden>
     <div class="top"><h2>Установи «Орбиту»</h2><button class="back" type="button" id="instClose">Позже</button></div>
@@ -245,11 +247,14 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 </div>
 <div class="wallet" id="wallet" aria-label="Баланс монет"><span class="coin flat" id="walletCoin"></span><b id="walletVal">0</b></div>
 <div id="flyLayer" aria-hidden="true"></div>
-<input type="file" id="fileAudio" accept=".mp3,.m4a,.aac,.wav,.ogg,.oga,.opus,.flac,.weba,.mp4,audio/mpeg,audio/mp4,audio/wav,audio/ogg,audio/flac,audio/aac" hidden>
-<input type="file" id="fileVideo" accept="video/*" hidden>
+<input type="file" id="fileAudio" class="o-fi" accept="audio/*,video/*,.mp3,.m4a,.aac,.wav,.ogg,.oga,.opus,.flac,.weba,.mp4,.mov,.m4v,.3gp">
+<input type="file" id="fileVideo" class="o-fi" accept="video/*,.mp4,.mov,.m4v,.3gp,.webm">
 
 <script>
-addEventListener('error',e=>{if(window.__oOk)return;if(!document.getElementById('oCrash')){const d=document.createElement('div');d.id='oCrash';d.style.cssText='position:fixed;left:12px;right:12px;bottom:12px;z-index:9999;background:#2a1030;color:#fff;border:1px solid #ff5470;border-radius:14px;padding:12px;font:14px system-ui';d.innerHTML='Игра обновилась не до конца. <button style="margin-left:8px;padding:8px 12px;border-radius:10px;border:0;background:#6d45ff;color:#fff" onclick="(async()=>{try{for(const k of await caches.keys())await caches.delete(k);for(const r of await navigator.serviceWorker.getRegistrations())await r.unregister()}catch(e){}location.reload()})()">Починить</button>';document.body.appendChild(d)}});
+window.__err=function(e){try{const m=(e&&e.message)||String(e);let b=document.getElementById('oErr');if(!b){b=document.createElement('div');b.id='oErr';b.style.cssText='position:fixed;left:8px;right:8px;bottom:8px;z-index:999;background:#7a1530;color:#fff;font:12px system-ui;padding:8px 10px;border-radius:10px;opacity:.95';b.onclick=()=>b.remove();document.body.appendChild(b)}b.textContent='Ошибка: '+m+' (нажми, чтобы скрыть)';clearTimeout(b._t);b._t=setTimeout(()=>b.remove(),9000)}catch(x){}};
+addEventListener('error',ev=>window.__err(ev.error||ev.message));addEventListener('unhandledrejection',ev=>window.__err(ev.reason));
+</script>
+<script>
 (()=>{
 const cv=document.getElementById('game'),g=cv.getContext('2d');
 const $=id=>document.getElementById(id);
@@ -296,9 +301,7 @@ function renderPlanet(R,tex,o={}){
   return c;
 }
 let bgKey='';
-function buildBg(){try{buildBg0()}catch(e){try{fallbackBg()}catch(e2){}}}
-function fallbackBg(){BGS=Math.ceil(Math.hypot(W,H)*1.05);const c=document.createElement('canvas');c.width=c.height=Math.min(1400,BGS);const b=c.getContext('2d'),r=mulberry(5),q=c.width;const gr=b.createLinearGradient(0,0,q,q);gr.addColorStop(0,'#05040f');gr.addColorStop(.5,'#12093a');gr.addColorStop(1,'#040812');b.fillStyle=gr;b.fillRect(0,0,q,q);for(let i=0;i<500;i++){b.globalAlpha=.3+r()*.7;b.fillStyle='#fff';b.fillRect(r()*q,r()*q,1+r()*1.5,1+r()*1.5)}b.globalAlpha=1;bg=c;bgKey=''}
-function buildBg0(){
+function buildBg(){
   BGS=Math.ceil(Math.hypot(W,H)*1.05);const s=Math.ceil(BGS*Math.min(dpr,1.5)),key=Math.round(s/40);
   if(bg&&key===bgKey)return;bgKey=key;
   bg=document.createElement('canvas');bg.width=bg.height=s;const b=bg.getContext('2d'),r=mulberry(7);
@@ -440,30 +443,27 @@ const SONGS=[
    'D5:.25 C#5:.25 C5:.25 B4:.25 C5:.25 B4:.25 A#4:.25 A4:.25 G#4:.25 G4:.25 F#4:.25 F4:.25 E4:.25 F4:.25 F#4:.25 G4:.25|'+
    'G#4:.25 A4:.25 A#4:.25 B4:.25 C5:.25 C#5:.25 D5:.25 D#5:.25 E5:.25 F5:.25 E5:.25 D#5:.25 E5:.25 F5:.25 E5:.25 D#5:.25|'+
    'E5:.25 D#5:.25 D5:.25 C#5:.25 C5:.25 B4:.25 A#4:.25 A4:.25 G#4:.25 A4:.25 B4:.25 C5:.25 E5:1'),
- SG({title:'Row, Row, Row Your Boat',by:'Народная',tags:['Детские','Народные мира'],inst:'flute',drums:'soft',bpm:116,meter:3,oct:12},'C C C G C C G C',
-   'C4:1.5 C4:1.5|C4 D4:.5 E4:1.5|E4 D4:.5 E4 F4:.5|G4:3|C5:.5 C5:.5 C5:.5 G4:.5 G4:.5 G4:.5|E4:.5 E4:.5 E4:.5 C4:.5 C4:.5 C4:.5|G4 F4:.5 E4 D4:.5|C4:3'),
- SG({title:'Amazing Grace',by:'Народная',tags:['Народные мира','Колыбельные'],inst:'organ',drums:'soft',bpm:90,meter:3},'C C C C F C C C C C G C',
-   'R:2 G4|C5:2 E5:.5 C5:.5|E5:2 D5|C5:2 A4|G4:2 G4|C5:2 E5:.5 C5:.5|E5:2 G5|G5:2 E5|G5:2 E5:.5 C5:.5|E5:2 D5|C5:3'),
- SG({title:'Greensleeves',by:'Английская народная',tags:['Народные мира','Классика'],inst:'guitar',drums:'soft',bpm:108,meter:3},'Am Am Am G G Am E E Am Am Am G G Am E Am',
-   'R:2 A4|C5:2 D5|E5:1.5 F5:.5 E5|D5:2 B4|G4:1.5 A4:.5 B4|C5:2 A4|A4:1.5 G#4:.5 A4|B4:2 G#4|E4:2 A4|C5:2 D5|E5:1.5 F5:.5 E5|D5:2 B4|G4:1.5 A4:.5 B4|C5:1.5 B4:.5 A4|G#4:1.5 F#4:.5 G#4|A4:3'),
- SG({title:'Scarborough Fair',by:'Английская народная',tags:['Народные мира','Колыбельные'],inst:'strings',drums:'soft',bpm:100,meter:3},'Am Am Am Am Am Am G Am',
-   'A4:3|A4:2 A4|E5:2 E5|E5:1.5 D5:.5 R|E5 D5 C5|B4:2 A4|E5:3|A4:3'),
- SG({title:'Camptown Races',by:'Фостер',tags:['Народные мира'],inst:'brass',bpm:136,oct:12},'C C C G C C G C',
-   'G4:.5 G4:.5 E4 G4 A4|G4 E4 C4:2|C4:.5 D4:.5 E4 D4:.5 C4:.5 D4|E4:.5 D4:.5 C4 C4:2|G4:.5 G4:.5 E4 G4 A4|G4 E4 C4:2|C4:.5 D4:.5 E4 D4:.5 C4:.5 D4|E4:.5 D4:.5 C4 C4:2'),
- SG({title:'Калинка',by:'Русская народная',tags:['Русские','Народные мира'],inst:'accordion',bpm:150,meter:2},'Am Am Am E Am Am Dm E Am',
-   'E5:.5 E5:.5 E5:.5 E5:.5|D5:.5 C5:.5 B4:1|C5:.5 C5:.5 C5:.5 C5:.5|B4:.5 A4:.5 G#4:1|A4:.5 B4:.5 C5:.5 D5:.5|E5:1 E5:1|F5:.5 E5:.5 D5:.5 C5:.5|B4:1 E4:1|A4:2'),
- SG({title:'Во поле берёзонька стояла',by:'Русская народная',tags:['Русские'],inst:'flute',drums:'soft',bpm:96},'Am Am Am Am Am Am E Am',
-   'E4 A4 A4 B4|C5 B4 A4:2|E4 A4 A4 B4|C5 D5 E5:2|E5 D5 C5 B4|C5 B4 A4:2|G#4 A4 B4 G#4|A4:4'),
- SG({title:'Эй, ухнем',by:'Русская народная',tags:['Русские'],inst:'brass',bpm:104,oct:0},'Dm Dm Dm Dm Dm Bb Dm Dm',
-   'D4 D4 F4 A4|A4:2 G4:2|F4 F4 E4 D4|D4:4|A4 A4 C5 D5|D5:2 C5:2|A4 G4 F4 E4|D4:4'),
- SG({title:'Свадебный марш',by:'Мендельсон',tags:['Классика','Праздничные'],inst:'brass',bpm:112,oct:12},'C C C C C F F G C',
-   'R:3 G4|C5:1.5 C5:.5 C5 E5|G5:3 E5|C5:1.5 C5:.5 C5 E5|G5:3 G4|A4:1.5 A4:.5 A4 C5|F5:3 D5|B4:1.5 B4:.5 B4 D5|G5:4'),
- SG({title:'Joy to the World',by:'Гендель',tags:['Праздничные','Классика'],inst:'bells',bpm:120,oct:12},'C C C G C F C C G C',
-   'C5:2 B4:1.5 A4:.5|G4:3 F4|E4:2 C4:2|D4:3 D4|E4:3 E4|F4:3 F4|G4:2 R:.5 A4:.5 B4:.5 C5:.5|C5:1.5 B4:.5 A4:1.5 G4:.5|G4:1.5 F4:.5 E4:1.5 D4:.5|C4:4'),
- SG({title:'Ave Maria (тема)',by:'Шуберт',tags:['Классика','Колыбельные'],inst:'strings',drums:'soft',bpm:84,meter:3},'C C F C G C F C',
-   'E4:2 G4|C5:3|B4:2 A4|G4:3|E4:2 G4|A4:2 G4|F4:2 E4|D4:3'),
- SG({title:'Ёлочка',by:'Бекман',tags:['Детские','Праздничные'],inst:'bells',bpm:120,meter:3,oct:12},'C C G C C F G C',
-   'G4 E4:2|G4 E4:2|G4 E4 C4|D4:3|F4 D4:2|F4 D4:2|F4 D4 B3|C4:3'),
+ SG({title:'Jingle Bells',by:'Народная',tags:['Новый год','Детские'],inst:'bells',bpm:128},'C C C C F F C G C C C C F F C G C',
+  'E5 E5 E5:2|E5 E5 E5:2|E5 G5 C5:1.5 D5:.5|E5:4|F5 F5 F5:1.5 F5:.5|F5 E5 E5 E5:.5 E5:.5|E5 D5 D5 E5|D5:2 G5:2|'+
+  'E5 E5 E5:2|E5 E5 E5:2|E5 G5 C5:1.5 D5:.5|E5:4|F5 F5 F5:1.5 F5:.5|F5 E5 E5 E5:.5 E5:.5|G5 G5 F5 D5|C5:4'),
+ SG({title:'We Wish You a Merry Christmas',by:'Народная',tags:['Новый год'],inst:'flute',bpm:120,meter:3},'G G C G D D G G C D D G A D G G',
+  'R:2 D4|G4 G4:.5 A4:.5 G4:.5 F#4:.5|E4 C4 C4|A4 A4:.5 B4:.5 A4:.5 G4:.5|F#4 D4 D4|B4 B4:.5 C5:.5 B4:.5 A4:.5|G4 E4 D4:.5 D4:.5|E4 A4 F#4|G4:3'),
+ SG({title:'Старый добрый Новый год',by:'Народная (Auld Lang Syne)',tags:['Новый год','Классика'],inst:'organ',bpm:96,meter:4},'C C F C C Am F G C C F C C Am F G C',
+  'R:3 G4|C5:1.5 C5:.5 C5 E5|D5:1.5 C5:.5 D5 E5|C5:1.5 C5:.5 E5 G5|A5:4|G5:1.5 E5:.5 E5 C5|D5:1.5 C5:.5 D5 E5|C5:1.5 A4:.5 A4 G4|C5:4'),
+ SG({title:'Братец Яков',by:'Народная',tags:['Детские','Колыбельные'],inst:'piano',bpm:108},'C C C G C G C C',
+  'C4 D4 E4 C4|C4 D4 E4 C4|E4 F4 G4:2|E4 F4 G4:2|G4:.5 A4:.5 G4:.5 F4:.5 E4 C4|G4:.5 A4:.5 G4:.5 F4:.5 E4 C4|C4 G3 C4:2|C4 G3 C4:2|'+
+  'C4 D4 E4 C4|C4 D4 E4 C4|E4 F4 G4:2|E4 F4 G4:2|G4:.5 A4:.5 G4:.5 F4:.5 E4 C4|G4:.5 A4:.5 G4:.5 F4:.5 E4 C4|C4 G3 C4:2|C4:4'),
+ SG({title:'Зелёные рукава',by:'Народная',tags:['Классика'],inst:'guitar',bpm:112,meter:3},'Am Am C G G Am Am E Am Am C G G Am E Am',
+  'R:2 A4|C5:2 D5|E5:1.5 F5:.5 E5|D5:2 B4|G4:1.5 A4:.5 B4|C5:2 A4|A4:1.5 G#4:.5 A4|B4:2 G#4|E4:2 A4|C5:2 D5|E5:1.5 F5:.5 E5|D5:2 B4|G4:1.5 A4:.5 B4|C5:1.5 B4:.5 A4|G#4:1.5 F#4:.5 G#4|A4:3'),
+ SG({title:'К Элизе',by:'Бетховен',tags:['Классика'],inst:'piano',bpm:124},'Am Am E Am Am Am Am Am E Am Am Am',
+  'E5:.5 D#5:.5 E5:.5 D#5:.5 E5:.5 B4:.5 D5:.5 C5:.5|A4:1 R:.5 C4:.5 E4:.5 A4:.5 B4:1|R:.5 E4:.5 G#4:.5 B4:.5 C5:1 R:.5 E4:.5|E5:.5 D#5:.5 E5:.5 D#5:.5 E5:.5 B4:.5 D5:.5 C5:.5|A4:1 R:.5 C4:.5 E4:.5 A4:.5 B4:1|R:.5 E4:.5 C5:.5 B4:.5 A4:2|'+
+  'E5:.5 D#5:.5 E5:.5 D#5:.5 E5:.5 B4:.5 D5:.5 C5:.5|A4:1 R:.5 C4:.5 E4:.5 A4:.5 B4:1|R:.5 E4:.5 G#4:.5 B4:.5 C5:1 R:.5 E4:.5|E5:.5 D#5:.5 E5:.5 D#5:.5 E5:.5 B4:.5 D5:.5 C5:.5|A4:1 R:.5 C4:.5 E4:.5 A4:.5 B4:1|R:.5 E4:.5 C5:.5 B4:.5 A4:2'),
+ SG({title:'В пещере горного короля',by:'Григ',tags:['Классика'],inst:'strings',bpm:138},'Bm Bm Bm F# Bm Bm Bm Bm',
+  'B3:.5 C#4:.5 D4:.5 E4:.5 F#4:.5 D4:.5 F#4:1|F4:.5 C#4:.5 F4:1 E4:.5 C#4:.5 E4:1|B3:.5 C#4:.5 D4:.5 E4:.5 F#4:.5 D4:.5 F#4:1|F#4:.5 D4:.5 F#4:1 B4:2|'+
+  'B3:.5 C#4:.5 D4:.5 E4:.5 F#4:.5 D4:.5 F#4:1|F4:.5 C#4:.5 F4:1 E4:.5 C#4:.5 E4:1|B4:.5 A4:.5 F#4:.5 D4:.5 F#4:.5 A4:.5 F#4:1|B4:4'),
+ SG({title:'Турецкий марш',by:'Моцарт',tags:['Классика'],inst:'harpsichord',bpm:132},'Am E Am Am Am E Am Am',
+  'B4:.5 A4:.5 G#4:.5 A4:.5 C5:2|D5:.5 C5:.5 B4:.5 C5:.5 E5:2|F5:.5 E5:.5 D#5:.5 E5:.5 B5:.5 A5:.5 G#5:.5 A5:.5|B5:.5 A5:.5 G#5:.5 A5:.5 C6:2|'+
+  'B4:.5 A4:.5 G#4:.5 A4:.5 C5:2|D5:.5 C5:.5 B4:.5 C5:.5 E5:2|F5:.5 E5:.5 D#5:.5 E5:.5 B5:.5 A5:.5 G#5:.5 A5:.5|C6:1 A5:1 A5:2')
 ];
 SONGS.forEach(S=>{S.meter=S.meter||4;S.drums=S.drums||'pop';S.bars.forEach(b=>{let pos=0;b.ev={};for(const[m,l]of b.mel){if(m)(b.ev[Math.round(pos*4)]=b.ev[Math.round(pos*4)]||[]).push([m+S.oct,l]);pos+=l}b.sum=pos})});
 const tone=(ch,k)=>ch.root+({r:0,t:ch.third,f:7,o:12}[k]);
@@ -472,7 +472,7 @@ const songBars=S=>Math.max(16,Math.round(60/(S.meter*60/S.bpm)));
 /* ---------------- AUDIO ENGINE ----------------
    One musical clock drives everything: beats = mAnchor + (audioTime - aAnchor) * rate / BEAT.
    The rocket raises `rate`, so the music and the tunnel speed up together and basses stay on the beat. */
-let A=null,master,musicBus,shaper,muted=false,playing=false,noiseBuf;
+let A=null,master,musicBus,shaper,muted=false,playing=false,noiseBuf,schedI=0,shelfN=null;
 let SONG=SONGS[0],BEAT=.5,rate=1,aAnchor=0,mAnchor=0,nextStep=0,srcNode=null;
 const mtof=m=>440*Math.pow(2,(m-69)/12);
 function initAudio(){
@@ -484,16 +484,12 @@ function initAudio(){
   noiseBuf=A.createBuffer(1,A.sampleRate,A.sampleRate);const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
   shaper=A.createWaveShaper();const c=new Float32Array(1024);for(let i=0;i<1024;i++){const x=i/512-1;c[i]=Math.tanh(x*2.2)}shaper.curve=c;
   const bassOut=A.createGain();bassOut.gain.value=.9;shaper.connect(bassOut);bassOut.connect(master);
-  setInterval(schedule,20);
+  clearInterval(schedI);schedI=setInterval(schedule,20);
   idleAudio();
 }
 const mbAt=t=>mAnchor+(t-aAnchor)*rate/BEAT;
 const tAtBeat=b=>aAnchor+(b-mAnchor)*BEAT/rate;
 const latency=()=>A?(A.outputLatency||A.baseLatency||0):0;
-/* audio clock with a safety net: if the phone freezes the AudioContext clock, the ship keeps flying on the wall clock */
-let _ct={a:-1,p:0,v:0};
-function ctime(){if(!A)return 0;const a=A.currentTime,p=performance.now();if(a!==_ct.a){_ct.a=a;_ct.p=p;_ct.v=a;return a}
-  if(p-_ct.p>250){if(state==='play'&&A.state!=='running'&&!_ct.r){_ct.r=1;try{A.resume().catch(()=>{})}catch(e){}setTimeout(()=>_ct.r=0,1500)}return _ct.v+(p-_ct.p)/1000}return a}
 function setRate(r){const now=A.currentTime;mAnchor=mbAt(now);aAnchor=now;rate=r;if(srcNode)srcNode.playbackRate.setValueAtTime(r,now)}
 function env(gn,t,a,peak,dec){gn.gain.setValueAtTime(0,t);gn.gain.linearRampToValueAtTime(peak,t+a);gn.gain.exponentialRampToValueAtTime(.0001,t+a+dec)}
 function kick(t,v){const o=A.createOscillator(),gn=A.createGain();o.frequency.setValueAtTime(110,t);o.frequency.exponentialRampToValueAtTime(48,t+.1);env(gn,t,.002,v,.18);o.connect(gn);gn.connect(musicBus);o.start(t);o.stop(t+.25)}
@@ -543,8 +539,9 @@ function schedule(){
   }
 }
 let idleT=0;
-function idleAudio(){clearTimeout(idleT);idleT=setTimeout(()=>{if(A&&!playing&&A.state==='running')A.suspend()},3500)}
-async function wake(){initAudio();clearTimeout(idleT);if(A.state!=='running'){try{await Promise.race([A.resume(),new Promise(r=>setTimeout(r,1500))])}catch(e){}}}
+function idleAudio(){clearTimeout(idleT);idleT=setTimeout(()=>{if(A&&!playing&&state!=='play'&&state!=='starting'&&A.state==='running')A.suspend()},3500)}
+const waitMs=(p,ms)=>Promise.race([p,new Promise(r=>setTimeout(r,ms))]);
+async function wake(){initAudio();clearTimeout(idleT);if(A.state!=='running'){try{await waitMs(A.resume(),1200)}catch(e){}}}
 async function startMusic(song){
   await wake();
   if(srcNode){try{srcNode.stop()}catch(e){}srcNode=null}
@@ -553,14 +550,62 @@ async function startMusic(song){
   if(song.custom){
     BEAT=song.beat;const st=now+.15;
     srcNode=A.createBufferSource();srcNode.buffer=song.buffer;
-    const shelf=A.createBiquadFilter();shelf.type='lowshelf';shelf.frequency.value=140;shelf.gain.value=-7; // make room for the bass you catch
-    srcNode.connect(shelf);shelf.connect(musicBus);srcNode.start(st);
+    shelfN=mkShelf(); // low shelf makes room for the bass you catch
+    srcNode.connect(shelfN);srcNode.start(st);
     aAnchor=st;mAnchor=-song.offset/BEAT;
   }else{BEAT=60/song.bpm;aAnchor=now+.15;mAnchor=0;nextStep=0}
-  playing=true;_ct.a=-1;
+  playing=true;
 }
 function stopMusic(){if(!A)return;playing=false;idleAudio();const now=A.currentTime;musicBus.gain.setTargetAtTime(0,now,.08);if(srcNode){const s=srcNode;srcNode=null;try{s.stop(now+.5)}catch(e){}}}
-function beatPhase(){if(!A||!playing||state==='paused')return performance.now()/500%1;const b=mbAt(A.currentTime-latency());return((b%1)+1)%1}
+
+/* ---- game clock: the level never waits for the audio clock. If the sound stalls (phone call, Bluetooth switch, iOS "interrupted"),
+   the level keeps flying on the frame timer, and the music is re-synced when the sound comes back. ---- */
+let gmb=0,gA=0,gStall=0,gStalled=false,gKick=0,gHard=0,rebuilding=false;
+function mkShelf(){const sh=A.createBiquadFilter();sh.type='lowshelf';sh.frequency.value=140;sh.gain.value=-7;sh.connect(musicBus);return sh}
+function resyncAudio(mbNow){
+  if(!A||!playing)return;
+  const t0=A.currentTime,lat=latency();
+  musicBus.gain.cancelScheduledValues(t0);musicBus.gain.setValueAtTime(SONG.custom?.95:.55,t0);
+  if(SONG.custom){
+    if(srcNode){try{srcNode.stop()}catch(e){}try{srcNode.disconnect()}catch(e){}srcNode=null}
+    if(!shelfN||shelfN.context!==A)shelfN=mkShelf();
+    const st=t0+.06;mAnchor=mbNow+(st+lat-t0)*rate/BEAT;aAnchor=st;
+    const p0=mAnchor*BEAT+SONG.offset;
+    if(p0<SONG.buffer.duration){
+      const sn=A.createBufferSource();sn.buffer=SONG.buffer;sn.playbackRate.value=rate;sn.connect(shelfN);
+      if(p0>=0)sn.start(st,p0);else sn.start(st-p0/rate,0);
+      srcNode=sn;
+    }
+  }else{aAnchor=t0;mAnchor=mbNow+lat*rate/BEAT;nextStep=Math.max(0,Math.ceil(mAnchor*4))}
+}
+async function rebuildAudio(){
+  if(rebuilding)return;rebuilding=true;
+  try{
+    const old=A;srcNode=null;shelfN=null;A=null;
+    try{old.close().catch(()=>{})}catch(e){}
+    initAudio();
+    try{await waitMs(A.resume(),1500)}catch(e){}
+    gA=A.currentTime;
+  }finally{rebuilding=false}
+}
+function gameBeat(dt){
+  gmb+=dt*rate/BEAT;
+  if(!A)return gmb;
+  const aT=A.currentTime,da=aT-gA;gA=aT;
+  if(A.state==='running'&&da>dt*.2+1e-4){
+    gStall=0;
+    if(gStalled){gStalled=false;resyncAudio(gmb)}else gmb=mbAt(aT-latency());
+  }else{
+    gStall+=dt;
+    if(gStall>.35){
+      gStalled=true;const t=performance.now();
+      if(A.state!=='running'){if(t-gKick>900){gKick=t;try{A.resume().catch(()=>{})}catch(e){}}}
+      else if(gStall>2.5&&t-gHard>4000){gHard=t;rebuildAudio()}
+    }
+  }
+  return gmb;
+}
+function beatPhase(){if(!A||!playing||state==='paused')return performance.now()/500%1;const b=state==='play'?gmb:mbAt(A.currentTime-latency());return((b%1)+1)%1}
 
 /* Electric-bass voice: plucked string attack, warm body, sub, slight amp saturation */
 function bassPluck(t,m){
@@ -576,7 +621,7 @@ function bassPluck(t,m){
   noise(t,'bandpass',2200,.12,.018,shaper);
 }
 // the note sounds exactly on the beat the bass was placed on (or right away if caught a hair late)
-function playBass(o){if(!A)return;const t=Math.max(A.currentTime,tAtBeat(o.beat));bassPluck(t,o.midi+(SONG.custom&&rate>1?7:0))}
+function playBass(o){if(!A||gStalled)return;const t=Math.max(A.currentTime,tAtBeat(o.beat));bassPluck(t,o.midi+(SONG.custom&&rate>1?7:0))}
 function fanfare(){
   const t=A.currentTime+.05;
   [[67,0],[72,.11],[76,.22],[79,.33],[84,.5]].forEach(([m,dt],i)=>{['square','triangle'].forEach((ty,j)=>{const o=A.createOscillator(),gn=A.createGain();o.type=ty;o.frequency.value=mtof(m);
@@ -621,34 +666,8 @@ const DIFF=[
   {name:'Легко', speed:5,  rocks:.2, gap:2.4, ringEvery:6,jump:[.5,.85],mul:1,curve:.032},
   {name:'Норма', speed:6.5,rocks:.38,gap:1.95,ringEvery:4,jump:[.7,1.2],mul:1.5,curve:.046},
   {name:'Сложно',speed:8.5,rocks:.6, gap:1.55,ringEvery:3,jump:[.9,1.6],mul:2.2,curve:.062},
-  {name:'Невозможно',speed:11,rocks:.9,gap:1.12,ringEvery:2,jump:[1.15,2.1],mul:3.4,curve:.085},
+  {name:'Невозможно',speed:11.5,rocks:.86,gap:1.22,ringEvery:2,jump:[1.1,2],mul:3.5,curve:.085},
 ];
-
-/* ---------------- WORLDS: planets of the Solar System, each with its own asteroids, basses and sky; they open in order ---------------- */
-const WORLDS=[
-  {name:'Земля',sub:'Где всё началось',hue:265,tint:null,rock:['#4a2b2a','#ff8a5c'],sty:'rock',bass:['#bff7ff','#3ee6ff','62,230,255']},
-  {name:'Меркурий',sub:'Выжженные кратеры',hue:32,tint:'rgba(120,80,20,.16)',rock:['#3b3a40','#d4cfc2'],sty:'rock',bass:['#fff1b8','#ffc83e','255,200,62'],pl:{c1:[150,146,140],c2:[84,80,78],bands:0,n:6}},
-  {name:'Венера',sub:'Ядовитые облака',hue:48,tint:'rgba(200,140,30,.2)',rock:['#5b3f1d','#ffd27a'],sty:'blob',bass:['#fff6d0','#ffe27a','255,226,122'],pl:{c1:[246,214,150],c2:[198,142,70],bands:5,n:3}},
-  {name:'Марс',sub:'Красная пустыня',hue:8,tint:'rgba(150,40,20,.2)',rock:['#5a2216','#ff6a3c'],sty:'rock',bass:['#ffe0d2','#ff8fb3','255,143,179'],pl:{c1:[200,100,60],c2:[120,50,34],bands:0,n:5}},
-  {name:'Юпитер',sub:'Гигант в полосах',hue:24,tint:'rgba(160,100,50,.18)',rock:['#5a4531','#f1d2a6'],sty:'blob',bass:['#dffbff','#46e0ff','70,224,255'],pl:{c1:[236,206,168],c2:[176,110,76],bands:9,n:4}},
-  {name:'Сатурн',sub:'Ледяные кольца',hue:52,tint:'rgba(200,170,80,.16)',rock:['#6c6046','#fff0c2'],sty:'ice',bass:['#e9fff6','#7dffb0','125,255,176'],pl:{c1:[240,224,170],c2:[190,160,100],bands:6,n:3,ring:1}},
-  {name:'Уран',sub:'Кристальный лёд',hue:186,tint:'rgba(40,160,170,.18)',rock:['#235a63','#a6f6ff'],sty:'ice',bass:['#fff1ff','#ff7ad9','255,122,217'],pl:{c1:[170,240,244],c2:[110,200,214],bands:3,n:2}},
-  {name:'Нептун',sub:'Штормы и ветер',hue:226,tint:'rgba(30,50,170,.22)',rock:['#1c2b66','#6f98ff'],sty:'ice',bass:['#fff6d6','#ffd166','255,209,102'],pl:{c1:[90,130,255],c2:[30,60,170],bands:6,n:5}},
-  {name:'Плутон',sub:'На краю системы',hue:292,tint:'rgba(100,40,150,.2)',rock:['#43324f','#e6cfff'],sty:'rock',bass:['#e6fff3','#b6ff6b','182,255,107'],pl:{c1:[210,190,180],c2:[120,96,96],bands:0,n:6}},
-];
-const WPL={};
-function worldPlanet(id){const w=WORLDS[id];if(!w.pl)return null;if(WPL[id])return WPL[id];
-  const p=w.pl,mix=(a,b,t)=>a.map((v,i)=>v*(1-t)+b[i]*t);
-  WPL[id]=renderPlanet(60,(x,y,z)=>{const t=fbm3(x*p.n,y*p.n,z*p.n+id,5);const bd=p.bands?(.5+.5*Math.sin(y*p.bands*1.6+t*3.2)):t;return mix(p.c1,p.c2,Math.max(0,Math.min(1,bd)))},{atm:id===2||id>=5?[200,220,255]:null,amb:.05,tilt:p.ring?-.3:0});return WPL[id]}
-function drawWorldBack(WD,id){
-  if(WD.tint){g.fillStyle=WD.tint;g.fillRect(0,0,W,H)}
-  const pl=worldPlanet(id);if(!pl)return;
-  const R=Math.min(W,H)*.2,px=W*.8+Math.sin(clock*.05)*4,py=H*.15+Math.cos(clock*.04)*3,sc=R*2/(pl.width*.87);
-  if(WD.pl.ring){g.save();g.translate(px,py);g.rotate(-.3);g.strokeStyle='rgba(235,215,170,.55)';for(let k=0;k<5;k++){g.lineWidth=R*.05;g.beginPath();g.ellipse(0,0,R*(1.35+k*.09),R*(.34+k*.02),0,Math.PI,TAU);g.stroke()}g.restore()}
-  g.globalAlpha=.92;g.drawImage(pl,px-pl.width*sc/2,py-pl.height*sc/2,pl.width*sc,pl.height*sc);g.globalAlpha=1;
-  if(WD.pl.ring){g.save();g.translate(px,py);g.rotate(-.3);g.strokeStyle='rgba(235,215,170,.6)';for(let k=0;k<5;k++){g.lineWidth=R*.05;g.beginPath();g.ellipse(0,0,R*(1.35+k*.09),R*(.34+k*.02),0,0,Math.PI);g.stroke()}g.restore()}
-}
-const worldOpen=i=>i===0||!!(save.wdone&&save.wdone[i-1]);
 const ZP=1.25,ZFAR=22,RW=1,RP=.78,RINGS=36,SECT=16;
 function angDiff(a,b){let d=((a-b)%TAU+TAU)%TAU;return d>Math.PI?d-TAU:d}
 /* Takes bass beats (with notes) + bonuses, gives them reachable but scattered angles, then adds asteroids that never block the way */
@@ -715,10 +734,28 @@ function genLevel(si,di){
 
 /* plain-JS signal helpers (no OfflineAudioContext, which stalls on some phones) */
 const tick=()=>new Promise(r=>setTimeout(r,0));
-function biquad(x,type,f0,sr){
+function bqCoef(type,f0,sr){
   const w=2*Math.PI*f0/sr,c=Math.cos(w),al=Math.sin(w)/(2*Math.SQRT1_2);let b0,b1,b2;
   if(type==='low'){b0=(1-c)/2;b1=1-c;b2=b0}else{b0=(1+c)/2;b1=-(1+c);b2=b0}
-  const a0=1+al,a1=-2*c/a0,a2=(1-al)/a0;b0/=a0;b1/=a0;b2/=a0;
+  const a0=1+al;return{b0:b0/a0,b1:b1/a0,b2:b2/a0,a1:-2*c/a0,a2:(1-al)/a0}
+}
+// mono mix + anti-alias + decimate in one streaming pass: no full-length temporary arrays (big songs used to run phones out of memory)
+async function downmix(buf,dec,sr,src,say){
+  const chs=buf.numberOfChannels,N=buf.length,len=Math.floor(N/dec),out=new Float32Array(len),D=[];for(let c=0;c<chs;c++)D.push(buf.getChannelData(c));
+  const k=dec>1?bqCoef('low',sr*.42,src):null;let x1=0,x2=0,y1=0,y2=0,u1=0,u2=0,z1=0,z2=0;const STEP=1<<20;
+  for(let s0=0;s0<N;s0+=STEP){
+    const s1=Math.min(N,s0+STEP);
+    if(!k){for(let i=s0;i<s1&&i<len;i++){let x=0;for(let c=0;c<chs;c++)x+=D[c][i];out[i]=x/chs}}
+    else for(let i=s0;i<s1;i++){let x=0;for(let c=0;c<chs;c++)x+=D[c][i];x/=chs;
+      const v=k.b0*x+k.b1*x1+k.b2*x2-k.a1*y1-k.a2*y2;x2=x1;x1=x;y2=y1;y1=v;
+      const w=k.b0*v+k.b1*u1+k.b2*u2-k.a1*z1-k.a2*z2;u2=u1;u1=v;z2=z1;z1=w;
+      if(i%dec===0){const j=i/dec;if(j<len)out[j]=w}}
+    if(say)say('Готовлю звук… '+Math.round(s1/N*100)+'%');await tick();
+  }
+  return out;
+}
+function biquad(x,type,f0,sr){
+  const{b0,b1,b2,a1,a2}=bqCoef(type,f0,sr);
   const y=new Float32Array(x.length);let x1=0,x2=0,y1=0,y2=0;
   for(let i=0;i<x.length;i++){const v=b0*x[i]+b1*x1+b2*x2-a1*y1-a2*y2;x2=x1;x1=x[i];y2=y1;y1=v;y[i]=v}return y;
 }
@@ -728,10 +765,7 @@ async function analyzeSong(buf,name,say){
   // mono mix, anti-alias, decimate to ~11 kHz
   say('Готовлю звук…');await tick();
   const src=buf.sampleRate,dec=Math.max(1,Math.round(src/11025)),sr=src/dec;
-  let mono=new Float32Array(buf.length);const chs=buf.numberOfChannels;
-  for(let c=0;c<chs;c++){const d=buf.getChannelData(c);for(let i=0;i<d.length;i++)mono[i]+=d[i]/chs}
-  if(dec>1)mono=chain(mono,src,[['low',sr*.42],['low',sr*.42]]);
-  const len=Math.floor(mono.length/dec),full=new Float32Array(len);for(let i=0;i<len;i++)full[i]=mono[i*dec];mono=null;
+  const full=await downmix(buf,dec,sr,src,say),len=full.length;
   await tick();say('Ищу бас…');await tick();
   const low=chain(full,sr,[['low',170],['low',170]]);
   const bassBand=chain(full,sr,[['high',62],['high',62],['low',320],['low',320]]); // without the kick's sub thump, for note pitch
@@ -787,9 +821,9 @@ async function analyzeSong(buf,name,say){
 
 
 /* ---------------- SAVE, COINS, UPGRADES ---------------- */
-let save={coins:0,up:{},skin:'base',skins:['base'],best:{},diff:1,world:0,wdone:{}};
+let save={coins:0,up:{},skin:'base',skins:['base'],best:{},diff:1};
 try{save=Object.assign(save,JSON.parse(localStorage.getItem('orbita-v3')||'{}'))}catch(e){}
-const persist=()=>{try{localStorage.setItem('orbita-v3',JSON.stringify(save))}catch(e){}};
+const persist=()=>{try{localStorage.setItem('orbita-v3',JSON.stringify(save))}catch(e){}if(window.__onPersist)window.__onPersist()};
 const UPG=[
   {id:'turn', name:'Манёвренность',desc:'Корабль быстрее поворачивает',max:5,base:40,fx:l=>`+${l*12}% к повороту`},
   {id:'grab', name:'Хват',desc:'Басы ловятся с большего расстояния',max:5,base:50,fx:l=>`+${l*12}% к радиусу`},
@@ -861,7 +895,7 @@ document.querySelectorAll('[data-home]').forEach(b=>b.onclick=goHome);
 $('goLib').onclick=()=>{renderLib();screen('scrLib')};
 $('goShop').onclick=()=>{renderShop();screen('scrShop')};
 $('goOwn').onclick=()=>pickFile();
-$('libCount').textContent=`${SONGS.length} мелодий · 4 сложности`;
+$('libCount').textContent=`${SONGS.length} мелодий · 3 сложности`;
 
 /* library */
 let dbCap=null,assetsCap=null,userCap=null,myId=null,isOwnerV=false,utracks=[],sharedState='loading';
@@ -887,10 +921,7 @@ let libOrder=[];
 function fillAuthors(){const cur=lib.author,authors=[...new Set([...SONGS.map(s=>s.by),...utracks.map(t=>t.author).filter(Boolean)])].sort((a,b)=>a.localeCompare(b,'ru'));
   $('libAuthor').innerHTML='<option value="">Все авторы</option>'+authors.map(a=>`<option${a===cur?' selected':''}>${esc(a)}</option>`).join('');
   $('catList').innerHTML=[...new Set(['Поп','Рок','Рэп','Электроника','Джаз','Русские',...utracks.map(t=>t.category).filter(Boolean)])].map(c=>`<option value="${esc(c)}">`).join('')}
-function renderWorlds(){const el=$('libWorlds');el.innerHTML=WORLDS.map((w,i)=>`<button type="button" class="fchip wchip${(save.world||0)===i?' on':''}${worldOpen(i)?'':' lock'}" data-w="${i}">${worldOpen(i)?'':'🔒 '}${w.name}</button>`).join('');
-  el.onclick=e=>{const b=e.target.closest('[data-w]');if(!b)return;const i=+b.dataset.w;if(!worldOpen(i)){window.O_toast&&window.O_toast('Пройди любой уровень в мире «'+WORLDS[i-1].name+'», чтобы открыть '+WORLDS[i].name);return}save.world=i;persist();renderWorlds()}}
 function renderLib(){
-  renderWorlds();
   [...$('libDiff').children].forEach((b,i)=>b.classList.toggle('on',i===save.diff));
   const q=lib.q;
   libOrder=SONGS.map((s,i)=>i).filter(i=>{const s=SONGS[i];
@@ -942,7 +973,7 @@ function drawShip3D(c,s,sk,engCol,boostOn){
  c.fillStyle=sk.cab;c.beginPath();c.moveTo(0,-.62*s);c.quadraticCurveTo(.15*s,-.3*s,.1*s,.02*s);c.lineTo(-.1*s,.02*s);c.quadraticCurveTo(-.15*s,-.3*s,0,-.62*s);c.fill();
  c.fillStyle=cg;c.fill();c.strokeStyle='rgba(0,0,0,.35)';c.lineWidth=Math.max(.5,s*.02);c.stroke();
  for(const sx of[-1,1]){const x=sx*.33*s;c.fillStyle='rgba(20,14,50,.75)';c.fillRect(x-.09*s,.18*s,.18*s,.4*s);
-  const eg=c.createRadialGradient(x,.62*s,0,x,.62*s,.2*s);eg.addColorStop(0,boostOn?'#fff':'#fff7e0');eg.addColorStop(.35,engCol);eg.addColorStop(1,'rgba(255,150,60,0)');c.fillStyle=eg;c.beginPath();c.arc(x,.62*s,.2*s,0,6.283);c.fill()}}
+  const eg=c.createRadialGradient(x,.62*s,0,x,.62*s,.2*s);eg.addColorStop(0,boostOn?'#fff':'#fff7e0');eg.addColorStop(.35,engCol);eg.addColorStop(1,'rgba(255,150,60,0)');c.fillStyle=eg;c.beginPath();c.arc(x,.62*s,.2*s,0,6.283);c.fill()}if(window.O_X){c.fillStyle='#e8283a';c.beginPath();c.moveTo(-.15*s,-.6*s);c.lineTo(.15*s,-.6*s);c.lineTo(.05*s,-1.25*s);c.closePath();c.fill();c.fillStyle='#fff';c.fillRect(-.17*s,-.65*s,.34*s,.1*s);c.beginPath();c.arc(.05*s,-1.25*s,.07*s,0,6.283);c.fill()}}
 function drawShipIcon(c,sk){const x=c.getContext('2d'),s=26;x.clearRect(0,0,96,72);x.save();x.translate(48,40);
   drawShip3D(x,s,sk,sk.eng,false);x.restore()}
 
@@ -954,8 +985,9 @@ const pickFile=()=>showMenu('Своя музыка',`Выбери песню и�
   [['Песня из файлов',pickAudio],['Видео из галереи',pickVideo],['Главная',goHome,true]]);
 const levelsMenu=goHome;
 
-/* MOV/MP4 → AAC: read the container ourselves and re-wrap the audio track as ADTS, which every browser can decode */
-function extractAAC(ab){
+/* MOV/MP4/M4A → AAC: read the file's index (moov), then only the audio chunks, so a big video is never loaded whole into memory.
+   The audio is re-wrapped as ADTS, which every browser can decode. */
+function audioTrackInfo(ab){
   const dv=new DataView(ab),u8=new Uint8Array(ab);
   const boxes=(st,en)=>{const out=[];let p=st;while(p+8<=en){let size=dv.getUint32(p),hdr=8;const type=String.fromCharCode(u8[p+4],u8[p+5],u8[p+6],u8[p+7]);
     if(size===1){size=dv.getUint32(p+8)*4294967296+dv.getUint32(p+12);hdr=16}else if(size===0)size=en-p;if(size<hdr)break;out.push({type,data:p+hdr,end:Math.min(en,p+size)});p+=size}return out};
@@ -980,29 +1012,68 @@ function extractAAC(ab){
     const sc=[],nsc=dv.getUint32(stsc.data+4);for(let k=0;k<nsc;k++)sc.push([dv.getUint32(stsc.data+8+k*12),dv.getUint32(stsc.data+12+k*12)]);
     const is64=stco.type==='co64',nco=dv.getUint32(stco.data+4),offs=[];
     for(let k=0;k<nco;k++)offs.push(is64?dv.getUint32(stco.data+8+k*8)*4294967296+dv.getUint32(stco.data+12+k*8):dv.getUint32(stco.data+8+k*4));
-    let total=0;for(const z of sizes)total+=z+7;
-    const out=new Uint8Array(total);let o=0,si=0;
-    for(let c=0;c<nco&&si<n;c++){
-      let spc=sc[0][1];for(const[fc,cnt]of sc)if(fc<=c+1)spc=cnt;
-      let off=offs[c];
-      for(let k=0;k<spc&&si<n;k++,si++){const z=sizes[si],L=z+7;if(off+z>ab.byteLength)break;
-        out[o]=0xFF;out[o+1]=0xF1;out[o+2]=((obj-1&3)<<6)|(sfi<<2)|(ch>>2&1);out[o+3]=((ch&3)<<6)|(L>>11&3);out[o+4]=L>>3&255;out[o+5]=((L&7)<<5)|31;out[o+6]=0xFC;
-        out.set(u8.subarray(off,off+z),o+7);o+=L;off+=z}
-    }
-    return out.buffer.slice(0,o);
+    return{obj,sfi,ch,sizes,sc,offs};
   }
   throw new Error('nosound');
 }
+function sampleRuns(info){
+  const{sizes,sc,offs}=info,n=sizes.length,runs=[];let si=0;
+  for(let c=0;c<offs.length&&si<n;c++){let spc=sc[0][1];for(const[fc,cnt]of sc)if(fc<=c+1)spc=cnt;const k=Math.min(spc,n-si);runs.push({off:offs[c],i0:si,k});si+=k}
+  return runs;
+}
+function putFrame(info,out,o,src,off,z){
+  const L=z+7,{obj,sfi,ch}=info;
+  out[o]=0xFF;out[o+1]=0xF1;out[o+2]=((obj-1&3)<<6)|(sfi<<2)|(ch>>2&1);out[o+3]=((ch&3)<<6)|(L>>11&3);out[o+4]=L>>3&255;out[o+5]=((L&7)<<5)|31;out[o+6]=0xFC;
+  out.set(src.subarray(off,off+z),o+7);return o+L;
+}
+function extractAAC(ab){
+  const info=audioTrackInfo(ab),u8=new Uint8Array(ab),runs=sampleRuns(info);
+  let total=0;for(const z of info.sizes)total+=z+7;
+  const out=new Uint8Array(total);let o=0;
+  for(const r of runs){let off=r.off;for(let j=0;j<r.k;j++){const z=info.sizes[r.i0+j];if(off+z>ab.byteLength)break;o=putFrame(info,out,o,u8,off,z);off+=z}}
+  return out.buffer.slice(0,o);
+}
+async function extractAACFile(f,say){
+  const size=f.size,rd=async(a,b)=>new Uint8Array(await f.slice(a,b).arrayBuffer());
+  let pos=0,moov=null;
+  while(pos+8<=size){
+    const h=await rd(pos,Math.min(size,pos+16)),dv=new DataView(h.buffer,h.byteOffset,h.byteLength);
+    let sz=dv.getUint32(0),hdr=8;const type=String.fromCharCode(h[4],h[5],h[6],h[7]);
+    if(sz===1){if(h.length<16)break;sz=dv.getUint32(8)*4294967296+dv.getUint32(12);hdr=16}else if(sz===0)sz=size-pos;
+    if(sz<hdr)break;
+    if(type==='moov'){if(sz>256e6)throw new Error('notaac');moov=await rd(pos,Math.min(size,pos+sz));break}
+    pos+=sz;
+  }
+  if(!moov)throw new Error('nomoov');
+  const info=audioTrackInfo(moov.buffer.slice(moov.byteOffset,moov.byteOffset+moov.byteLength)),runs=sampleRuns(info);
+  let total=0;for(const z of info.sizes)total+=z+7;
+  const out=new Uint8Array(total);let o=0;
+  // glue chunks that lie back to back, then read them a few at a time
+  const reads=[];
+  for(const r of runs){let bytes=0;for(let j=0;j<r.k;j++)bytes+=info.sizes[r.i0+j];const last=reads[reads.length-1];
+    if(last&&last.end===r.off&&last.end-last.off<4e6){last.end+=bytes;last.runs.push(r)}else reads.push({off:r.off,end:r.off+bytes,runs:[r]})}
+  for(let b=0;b<reads.length;b+=24){
+    const part=await Promise.all(reads.slice(b,b+24).map(x=>x.end<=size?rd(x.off,x.end):Promise.resolve(null)));
+    part.forEach((buf,q)=>{if(!buf)return;let p=0;for(const r of reads[b+q].runs)for(let j=0;j<r.k;j++){const z=info.sizes[r.i0+j];o=putFrame(info,out,o,buf,p,z);p+=z}});
+    if(say&&(b/24)%8===0)say('достаю звук… '+Math.round(b/reads.length*100)+'%');
+  }
+  if(!o)throw new Error('nosound');
+  return out.buffer.slice(0,o);
+}
 const decodeWith=(ctx,ab,ms)=>new Promise((res,rej)=>{let done=false;const ok=b=>{if(!done&&b){done=true;res(b)}},no=e=>{if(!done){done=true;rej(e||new Error('decode'))}};
   try{const p=ctx.decodeAudioData(ab,ok,no);if(p&&p.then)p.then(ok,no)}catch(e){no(e)}setTimeout(()=>no(new Error('timeout')),ms)});
-async function decode(ab){
-  try{return await decodeWith(A,ab.slice(0),20000)}
-  catch(e){
-    if(e&&e.message!=='timeout'&&A.state==='running')throw e;
-    // the shared context may be asleep: decode on a fresh one instead
-    const C=window.AudioContext||window.webkitAudioContext,tmp=new C();
-    try{return await decodeWith(tmp,ab.slice(0),25000)}finally{try{tmp.close()}catch(_){}}
-  }
+async function decode(ab,say){
+  const C=window.AudioContext||window.webkitAudioContext,t0=Date.now();
+  const iv=say?setInterval(()=>say('расшифровываю звук… '+Math.round((Date.now()-t0)/1000)+' с'),1000):0;
+  // decodeAudioData eats its input, so keep a copy for a second try (only while the file is small)
+  const shared=!!(A&&A.state==='running'),spare=shared&&ab.byteLength<48e6?ab.slice(0):null;
+  try{
+    let srcAb=ab;
+    if(shared){try{return await decodeWith(A,ab,90000)}catch(e){if(!spare)throw e;srcAb=spare}}
+    // a sleeping shared context can stall decoding on phones, so a throwaway one does the work
+    const tmp=new C();
+    try{return await decodeWith(tmp,srcAb,90000)}finally{try{tmp.close()}catch(_){}}
+  }finally{clearInterval(iv)}
 }
 /* last resort: play the video silently through the audio graph and record its sound in real time */
 function captureFromVideo(f,say){
@@ -1024,47 +1095,65 @@ function captureFromVideo(f,say){
     };
   });
 }
-let pendingFile=null;
-async function finishAnalysis(buf,name,isVideo){
+let pendingFile=null,loadJob=0;
+async function finishAnalysis(buf,name,isVideo,alive){
   if(buf.duration<3)throw new Error('short');
-  const say=t=>{$('ovText').textContent=`«${name}»: ${t}`};
-  custom=await Promise.race([analyzeSong(buf,name,say),new Promise((_,rej)=>setTimeout(()=>rej(new Error('slow')),90000))]);
+  alive=alive||(()=>true);
+  const say=t=>{if(alive())$('ovText').textContent=`«${name}»: ${t}`};
+  const m=await Promise.race([analyzeSong(buf,name,say),new Promise((_,rej)=>setTimeout(()=>rej(new Error('slow')),120000))]);
+  if(!alive())return;
+  custom=m;
   const secs=Math.round(buf.duration);
   showMenu('Трасса готова',`«${name}»: ${secs} с, темп ${custom.bpm} BPM, басов на трассе: ${custom.total}.`,[['Поехали',()=>start(custom)],['Главная',goHome,true]]);
 }
 function fail(e,isVideo){
-  const msg=e&&e.message==='short'?'Звука меньше 3 секунд, из такого трассу не построить.'
-    :e&&e.message==='nosound'?'В этом видео нет звука.'
-    :isVideo?'Не получилось достать звук из этого видео. Попробуй другое видео или песню.'
-    :'Этот файл не читается. Попробуй MP3, M4A, WAV или OGG.';
-  showMenu('Не получилось',msg,[['Выбрать другой',pickFile],['Главная',goHome,true]]);
+  const c=e&&e.message,code=c||(e&&e.name)||'?';
+  const msg=c==='short'?'Звука меньше 3 секунд, из такого трассу не построить.'
+    :c==='nosound'?'В этом файле нет звука.'
+    :c==='slow'?'Песня слишком длинная, телефон не справился. Попробуй песню покороче.'
+    :c==='big'?'Файл слишком большой для этого телефона. Возьми песню или видео поменьше.'
+    :isVideo?'Не получилось достать звук из этого видео. Попробуй другое видео или саму песню (MP3, M4A, WAV).'
+    :'Этот файл не читается. Лучше всего подходят MP3, M4A и WAV. Форматы OGG, OPUS и FLAC на iPhone не открываются.';
+  showMenu('Не получилось',msg+`\n\n(код: ${String(code).slice(0,40)})`,[['Выбрать другой',pickFile],['Главная',goHome,true]]);
 }
 async function loadFile(f,isVideo){
   if(!f)return;
+  const job=++loadJob,alive=()=>job===loadJob;
   const name=f.name.replace(/\.[^.]+$/,'')||'Моя песня';
+  const mp4ish=/\.(mov|mp4|m4v|3gp|m4a)$/i.test(f.name);
   isVideo=isVideo||/\.(mov|mp4|m4v|webm|3gp)$/i.test(f.name)&&!/^audio\//.test(f.type);
-  if(f.size>400*1024*1024){showMenu('Файл слишком большой','Возьми файл меньше 400 МБ, например видео покороче.',[['Выбрать другой',pickFile],['Главная',goHome,true]]);return}
-  showMenu(isVideo?'Достаю звук из видео…':'Слушаю песню…',`«${name}»: открываю файл…`,[],{spin:true});
+  const say=t=>{if(alive())$('ovText').textContent=`«${name}»: ${t}`};
+  showMenu(isVideo?'Достаю звук из видео…':'Слушаю песню…',`«${name}» (${(f.size/1048576).toFixed(1)} МБ): открываю файл…`,[['Отмена',()=>{loadJob++;goHome()},true]],{spin:true});
   try{
     initAudio();
-    const ab=await f.arrayBuffer();
-    let buf=null;
-    if(isVideo){try{buf=await decode(extractAAC(ab))}catch(e){if(e&&e.message==='nosound')throw e}}
-    if(!buf){try{buf=await decode(ab.slice(0))}catch(e){}}
-    if(!buf&&!isVideo){try{buf=await decode(extractAAC(ab))}catch(e){}} // some .m4a files decode only this way
+    let buf=null,err=null;
+    if(mp4ish||isVideo){ // the sound is taken straight out of the file, without loading all of it
+      try{const aac=await extractAACFile(f,say);if(!alive())return;buf=await decode(aac,say)}
+      catch(e){err=e;if(e&&e.message==='nosound'&&isVideo)throw e}
+    }
+    if(!alive())return;
+    if(!buf&&f.size<=260e6){
+      say('читаю файл…');const ab=await f.arrayBuffer();if(!alive())return;
+      try{buf=await decode(ab,say)}catch(e){err=e}
+    }
+    if(!alive())return;
     if(!buf&&isVideo){
       pendingFile=f;
       showMenu('Нужна ещё одна попытка',`Быстро достать звук из «${name}» не вышло. Могу записать его, проиграв видео без звука: это займёт столько же времени, сколько длится видео.`,
-        [['Записать звук',async()=>{showMenu('Записываю звук…','Подожди, видео проигрывается в фоне без звука.',[],{spin:true});
-          try{const b=await captureFromVideo(pendingFile,t=>{$('ovText').textContent=t});await finishAnalysis(b,name,true)}catch(e){fail(e,true)}}],['Выбрать другой',pickFile,true]]);
+        [['Записать звук',async()=>{const j2=++loadJob,al2=()=>j2===loadJob;showMenu('Записываю звук…','Подожди, видео проигрывается в фоне без звука.',[['Отмена',()=>{loadJob++;goHome()},true]],{spin:true});
+          try{const b=await captureFromVideo(pendingFile,t=>{if(al2())$('ovText').textContent=t});if(!al2())return;await finishAnalysis(b,name,true,al2)}catch(e){if(al2())fail(e,true)}}],['Выбрать другой',pickFile,true]]);
       return;
     }
-    if(!buf)throw new Error('decode');
-    await finishAnalysis(buf,name,isVideo);
-  }catch(e){fail(e,isVideo)}
+    if(!buf)throw f.size>260e6?new Error('big'):(err||new Error('decode'));
+    await finishAnalysis(buf,name,isVideo,alive);
+  }catch(e){if(alive())fail(e,isVideo)}
 }
-$('fileAudio').addEventListener('change',()=>{const f=$('fileAudio').files[0],v=!!(f&&/^video\//.test(f.type));pickMode==='add'?setAddFile(f,v):loadFile(f,v)});
-$('fileVideo').addEventListener('change',()=>{const f=$('fileVideo').files[0];pickMode==='add'?setAddFile(f,true):loadFile(f,true)});
+let pickSeen=false;
+for(const id of['fileAudio','fileVideo']){const el=$(id);
+  el.addEventListener('click',()=>{pickSeen=false});
+  const go=()=>{const f=el.files&&el.files[0];if(!f||pickSeen)return;pickSeen=true;const v=id==='fileVideo'||/^video\//.test(f.type);pickMode==='add'?setAddFile(f,v):loadFile(f,v)};
+  el.addEventListener('change',go);el.addEventListener('input',go);
+}
 
 /* ---------------- PLAYER TRACKS: shared library (db rows + uploaded audio) ---------------- */
 function sharedNote(){return sharedState==='off'?(document.querySelector('link[rel="manifest"]')?'Треки игроков доступны в версии игры внутри Claude.':'Треки игроков видны тем, кто вошёл в аккаунт Claude.'):sharedState==='error'?'Не получилось загрузить треки игроков. Обнови страницу.':sharedState==='loading'?'Загружаю треки игроков…':'Здесь пока пусто. Добавь первый трек кнопкой «+ Добавить трек».'}
@@ -1198,8 +1287,8 @@ async function start(arg){
   if(arg&&arg.objs){map=arg;custom=arg}else{curSi=arg?arg.si:curSi;curDi=arg?arg.di:curDi;map=genLevel(curSi,curDi);custom=null}
   objs=map.objs.map(o=>Object.assign({},o));
   state='starting';notePlayed();
-  await startMusic(map.song);
-  pa=cam;tilt=0;dist=prevDist=mbAt(ctime()-latency())*map.U;basses=0;maxLives=3+lvU('life');lives=maxLives;inv=1;
+  await startMusic(map.song);await new Promise(r=>setTimeout(r,80));if(A&&A.state!=='running'){try{await waitMs(A.resume(),1200)}catch(e){}}clearTimeout(idleT);gStall=0;gStalled=false;gA=A?A.currentTime:0;
+  pa=cam;tilt=0;gmb=mbAt(A.currentTime-latency());dist=prevDist=gmb*map.U;basses=0;maxLives=3+lvU('life');lives=maxLives;inv=1;
   shield=lvU('start')?1+lvU('shd'):0;magnetT=0;boost=false;parts=[];conf=[];waves=[];pops=[];edge=null;
   $('bass').textContent=0;$('lvLabel').textContent=custom?`Своя музыка · ${DIFF[map.di].name}`:`${DIFF[curDi].name}`;$('song').textContent=`♪ ${map.title}`;hearts();$('chips').innerHTML='';lastChips='';
   state='play';$('overlay').hidden=true;$('hud').hidden=false;$('wallet').hidden=true;
@@ -1207,10 +1296,10 @@ async function start(arg){
 const again=()=>custom?start(custom):start({si:curSi,di:curDi});
 async function pause(){
   if(state!=='play')return;state='paused';drag=null;
-  if(A)try{await A.suspend()}catch(e){}
+  if(A)try{await waitMs(A.suspend(),800)}catch(e){}
   showMenu('Пауза',`♪ ${map.title}`,[['Продолжить',resume],['Заново',again,true],['Главная',goHome,true]]);
 }
-async function resume(){if(state!=='paused')return;$('overlay').hidden=true;if(A)try{await A.resume()}catch(e){}state='play'}
+async function resume(){if(state!=='paused')return;$('overlay').hidden=true;if(A)try{await waitMs(A.resume(),1200)}catch(e){}state='play'}
 $('pauseBtn').addEventListener('click',e=>{e.stopPropagation();pause()});
 $('mute').addEventListener('click',e=>{e.stopPropagation();muted=!muted;$('mute').textContent=muted?'Без звука':'Звук';if(A)master.gain.setTargetAtTime(muted?0:.9,A.currentTime,.05)});
 document.addEventListener('visibilitychange',()=>{if(!A)return;if(document.hidden){if(state==='play')pause();else A.suspend()}});
@@ -1286,7 +1375,7 @@ function win(){
   let btns;
   if(custom)btns=[['Ещё раз',again],['Другая музыка',pickFile,true],['Главная',goHome,true]];
   else{
-    const k=curSi+'-'+curDi;save.best[k]=Math.max(save.best[k]||0,st);{const w0=save.world||0;save.wdone=save.wdone||{};if(!save.wdone[w0]){save.wdone[w0]=1;if(w0+1<WORLDS.length)setTimeout(()=>toast('Открыт мир: '+WORLDS[w0+1].name),2500)}}persist();
+    const k=curSi+'-'+curDi;save.best[k]=Math.max(save.best[k]||0,st);persist();
     const order=libOrder.length?libOrder:SONGS.map((s,i)=>i),pos=order.indexOf(curSi),next=order[(pos+1)%order.length];
     btns=[['Следующая',()=>start({si:next,di:curDi})],['Ещё раз',again,true],['Главная',goHome,true]];
   }
@@ -1300,6 +1389,7 @@ cv.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.id||state!=='
 const endDrag=e=>{if(drag&&e.pointerId===drag.id)drag=null};
 cv.addEventListener('pointerup',endDrag);cv.addEventListener('pointercancel',endDrag);
 addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='Escape'){if(state==='play')pause();else if(state==='paused')resume()}});addEventListener('keyup',e=>{keys[e.code]=false});
+['pointerdown','touchend'].forEach(ev=>addEventListener(ev,()=>{if(A&&state==='play'&&A.state!=='running')try{A.resume().catch(()=>{})}catch(e){}},{capture:true,passive:true}));
 
 let kv=0,lastChips='';
 function update(dt){
@@ -1314,7 +1404,7 @@ function update(dt){
     else{cam+=dt*.12;if(state==='won'&&Math.random()<dt*8)confetti(2,true)}
     return;
   }
-  const mb=mbAt(ctime()-latency());
+  const mb=A?gameBeat(dt):gmb;
   prevDist=dist;dist=Math.max(dist,mb*map.U);const moved=dist-prevDist;
   if(boost&&mb>=boostEnd){endBoost();sfx('end')}
   const kdir=(keys.ArrowLeft||keys.KeyA?1:0)-(keys.ArrowRight||keys.KeyD?1:0);
@@ -1385,12 +1475,12 @@ function draw(dt){
   g.save();if(shake>.3)g.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake);
   buildBend(viewDist-ZP);
   {const[fx,fy]=centre(ZFAR);g.save();g.translate(cx+(fx-cx)*.12,cy+(fy-cy)*.12);g.rotate(-cam+clock*.01);g.drawImage(bg,-BGS/2,-BGS/2,BGS,BGS);g.restore()}
-  const WD=WORLDS[save.world||0],hue=WD.hue-prog*85;drawWorldBack(WD,save.world||0);
+  const hue=(window.O_W?window.O_W.h:265)-prog*(window.O_W?window.O_W.d:85);
   const off=(viewDist/.6)%1,base=Math.floor(viewDist/.6);
   const zs=[];for(let i=0;i<=RINGS;i++)zs.push(.5+(i-off)*.6);
   for(let i=RINGS-1;i>=0;i--){
     const z1=zs[i],z2=zs[i+1];if(z1<=.3)continue;const fog=Math.max(0,1-z1/ZFAR);
-    g.fillStyle=`hsla(${window.O_NY?((i+base)%4<2?140:355):hue},60%,${window.O_NY?26:22}%,${fog*.42})`;
+    g.fillStyle=`hsla(${hue},60%,22%,${fog*.42})`;
     for(let s=((i+base)%2+2)%2;s<SECT;s+=2){
       const a1=s/SECT*TAU,a2=(s+1)/SECT*TAU,p1=proj(a1,RW,z1),p2=proj(a2,RW,z1),p3=proj(a2,RW,z2),p4=proj(a1,RW,z2);
       g.beginPath();g.moveTo(p1[0],p1[1]);g.lineTo(p2[0],p2[1]);g.lineTo(p3[0],p3[1]);g.lineTo(p4[0],p4[1]);g.closePath();g.fill();
@@ -1418,14 +1508,13 @@ function draw(dt){
     const fog=Math.min(1,Math.max(0,(ZFAR-rz)/5))*bendVis(rz),[x,y,k]=proj(o.a,RP,rz),sz=o.s*k;
     if(fog<=.01)continue;g.globalAlpha=fog;
     if(o.t==='rock'){
-      g.save();g.translate(x,y);g.rotate((o.rot||0)+(state==='menu'?clock*(o.vr||0):0));g.fillStyle=WD.rock[0];g.strokeStyle=WD.rock[1];g.lineWidth=Math.max(1,sz*.08);
-      if(WD.sty==='blob'){g.beginPath();g.arc(0,0,sz*.95,0,TAU);g.fill();g.stroke();g.strokeStyle='rgba(255,255,255,.22)';g.lineWidth=Math.max(1,sz*.1);g.beginPath();g.arc(0,0,sz*.6,.3,2.4);g.stroke()}
-      else{g.beginPath();o.shape.forEach((m,i)=>{const a=i/o.shape.length*TAU,mm=WD.sty==='ice'?(i%2?1.12:.6):m;g.lineTo(Math.cos(a)*sz*mm,Math.sin(a)*sz*mm)});g.closePath();g.fill();g.stroke();if(WD.sty==='ice'){g.fillStyle='rgba(255,255,255,.18)';g.beginPath();g.moveTo(0,-sz*.6);g.lineTo(sz*.3,0);g.lineTo(0,sz*.2);g.closePath();g.fill()}}
-      g.fillStyle='rgba(0,0,0,.35)';g.beginPath();g.arc(sz*.25,-sz*.2,sz*.22,0,TAU);g.fill();g.restore();
+      g.save();g.translate(x,y);g.rotate((o.rot||0)+(state==='menu'?clock*(o.vr||0):0));g.fillStyle=(window.O_W&&window.O_W.rf)||'#4a2b2a';g.strokeStyle=(window.O_W&&window.O_W.rs)||'#ff8a5c';g.lineWidth=Math.max(1,sz*.08);
+      g.beginPath();o.shape.forEach((m,i)=>{const a=i/o.shape.length*TAU;g.lineTo(Math.cos(a)*sz*m,Math.sin(a)*sz*m)});g.closePath();g.fill();g.stroke();
+      g.fillStyle='rgba(0,0,0,.35)';g.beginPath();g.arc(sz*.25,-sz*.2,sz*.22,0,TAU);g.fill();if(window.O_RD)window.O_RD(g,sz);g.restore();
     }else if(o.t==='bass'){
-      const pr=sz*(1+beat*.3);glow(x,y,pr*2.6,WD.bass[2]);
-      g.fillStyle=WD.bass[0];g.beginPath();g.arc(x,y,pr,0,TAU);g.fill();
-      g.strokeStyle=WD.bass[1];g.lineWidth=Math.max(1,pr*.18);g.beginPath();g.arc(x,y,pr*1.45,0,TAU);g.stroke();
+      const pr=sz*(1+beat*.3);glow(x,y,pr*2.6,(window.O_W&&window.O_W.bg)||'62,230,255');
+      g.fillStyle=(window.O_W&&window.O_W.bf)||'#bff7ff';g.beginPath();g.arc(x,y,pr,0,TAU);g.fill();
+      g.strokeStyle=(window.O_W&&window.O_W.bs)||'#3ee6ff';g.lineWidth=Math.max(1,pr*.18);g.beginPath();g.arc(x,y,pr*1.45,0,TAU);g.stroke();if(window.O_BD)window.O_BD(g,x,y,pr);
     }else if(o.t==='magnet')drawMagnet(x,y,sz*1.3);
     else if(o.t==='shield')drawShieldItem(x,y,sz*1.3,clock);
     else drawRocket(x,y,sz*1.3,clock);
@@ -1528,7 +1617,7 @@ $('instNow').onclick=async()=>{if(!deferredPrompt)return;const p=deferredPrompt;
 $('goInstall').onclick=showInstall;
 
 /* ---------------- REMINDERS (only in the installed app on your own site) ---------------- */
-if(HOSTED&&'serviceWorker' in navigator){let rl=false;navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{r.update().catch(()=>{});setInterval(()=>r.update().catch(()=>{}),3600000)}).catch(()=>{});navigator.serviceWorker.addEventListener('controllerchange',()=>{if(rl||state==='play'||state==='paused')return;rl=true;if(navigator.serviceWorker.controller)location.reload()})}
+if(HOSTED&&'serviceWorker' in navigator)navigator.serviceWorker.register('sw.js?v=7',{updateViaCache:'none'}).then(r=>{r.update&&r.update()}).catch(()=>{});
 function notePlayed(){if(!HOSTED||!('caches' in window))return;caches.open('orbita-state').then(c=>c.put(new URL('__last-play',location.href).href,new Response(String(Date.now())))).catch(()=>{})}
 $('goRemind').onclick=async()=>{
   let perm='denied';try{perm=await Notification.requestPermission()}catch(e){}
@@ -1544,8 +1633,8 @@ screen('scrMain');refreshInstallLink();
 // on every launch in a phone browser, show the guide unless the app is installed (Android waits for the installed-apps check)
 if((IS_IOS||IS_ANDROID)&&!installed){const t0=Date.now(),go=()=>{if(installed)return;if(!instChecked&&Date.now()-t0<1500)return setTimeout(go,100);if(state==='menu'&&!$('scrMain').hidden)showInstall()};setTimeout(go,350)}
 let last=performance.now();
-function loop(now){const dt=Math.min((now-last)/1000,.05);last=now;update(dt);draw(dt);requestAnimationFrame(loop)}
-requestAnimationFrame(loop);window.__oOk=1;
+function loop(now){const dt=Math.min((now-last)/1000,.05);last=now;try{update(dt);draw(dt)}catch(e){window.__err(e)}requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
 
 /* ===== ОРБИТА 2: админка, музыка, графика ===== */
 /* Орбита 2: реалистичная графика, музыка меню, админ-панель с Firebase (REST). */
@@ -1568,8 +1657,11 @@ const now=()=>Date.now();
 
 /* ===== Графика: туманность, пыль, bloom, виньетка, небо-абьюз ===== */
 let shoot=[],flashT=0;
-function overlay(dt){if(!abuse)return;const k=Math.min(1,(now()-abuse.start)/2000,(abuse.until-now())/2000);if(k<=0)return;
- g.save();g.setTransform(dpr,0,0,dpr,0,0);sky(abuse.sky,performance.now()/1000,k,W,H,dt);g.restore()}
+const snow=Array.from({length:80},()=>({x:Math.random(),y:Math.random(),v:.05+Math.random()*.09,r:1+Math.random()*2.3,s:Math.random()*6}));
+function overlay(dt){if(!abuse&&!window.O_X)return;g.save();g.setTransform(dpr,0,0,dpr,0,0);
+ if(abuse){const k=Math.min(1,(now()-abuse.start)/2000,(abuse.until-now())/2000);if(k>0)sky(abuse.sky,performance.now()/1000,k,W,H,dt)}
+ if(window.O_X){g.fillStyle='rgba(255,255,255,.85)';for(const f of snow){f.y+=f.v*dt;f.s+=dt;if(f.y>1.02){f.y=-.02;f.x=Math.random()}g.beginPath();g.arc((f.x+Math.sin(f.s)*.015)*W,f.y*H,f.r,0,6.283);g.fill()}}
+ g.restore()}
 function sky(id,t,k,w,h,dt){
  g.globalCompositeOperation='lighter';
  if(id==='aurora')for(let b=0;b<4;b++){const gr=g.createLinearGradient(0,0,0,h*.7);gr.addColorStop(0,'rgba(0,0,0,0)');gr.addColorStop(.5,`hsla(${130+b*45},90%,55%,${.22*k})`);gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.beginPath();g.moveTo(0,0);
@@ -1587,7 +1679,8 @@ const _draw=draw;let lt=performance.now();
 draw=function(dt){_draw(dt);overlay(dt)};
 
 /* ===== Монеты и бусты ===== */
-const _add=addCoins;addCoins=function(n){return _add(n>0?Math.round(n*(boostMult>1&&now()<boostMultEnd?boostMult:1)):n)};
+const _add=addCoins;addCoins=function(n){return _add(n>0?Math.round(n*(boostMult>1&&now()<boostMultEnd?boostMult:1)*(PF&&PF.vip?1.1:1)):n)};
+const addDirect=n=>{_add(n);if($('card').hidden){pendingFly=0;showCoins();bumpWallet()}};
 setInterval(()=>{const t=now();if(abuse&&t>abuse.until)endAbuse();
  if(state==='play'&&t<magnetEnd)magnetT=Math.max(magnetT,Math.min(20,(magnetEnd-t)/1000))},300);
 function applyBoost(b){if(!b||!b.id||LS('o_b')==b.id||now()>b.until)return;LS('o_b',b.id);
@@ -1597,10 +1690,9 @@ function applyBoost(b){if(!b||!b.id||LS('o_b')==b.id||now()>b.until)return;LS('o
  if(b.type==='magnet')magnetEnd=b.until;
  toast('Админ дал буст: '+({coins:'монеты ×'+(b.val||2),life:'+1 жизнь',shield:'щит',magnet:'магнит'}[b.type]||b.type))}
 function startAbuse(a){if(!a||!a.id||now()>a.until||(abuse&&abuse.id===a.id))return;const s=SKIES[a.sky];if(!s)return;
- if(a.at&&a.at>now()+500){sched=a;return}sched=null;
  abuse={...a,start:now()};boostMult=s.mult;boostMultEnd=a.until;if(s.magnet)magnetEnd=a.until;if(s.shield)shield+=1;
  banner('Админ-абьюз: '+s.n+' · монеты ×'+s.mult,'#ff4fd8');setIcon(s.h);document.title='Орбита · '+s.n}
-function endAbuse(){abuse=null;boostMult=1;if(!sched)setIcon(null);document.title='Орбита'}
+function endAbuse(){abuse=null;boostMult=1;setIcon(null);document.title='Орбита'}
 
 /* ===== Иконка (вкладка / iOS). Иконку на домашнем экране ОС менять не даёт ===== */
 function setIcon(h){const up=u=>{for(const l of document.querySelectorAll('link[rel=icon],link[rel=apple-touch-icon]'))l.href=u};
@@ -1612,17 +1704,16 @@ const l0={i:'icon-192.png'};
 const st=document.createElement('style');st.textContent=`
 .o-top{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 10px);transform:translate(-50%,-140%);z-index:99;max-width:min(92vw,480px);padding:12px 16px;border-radius:14px;color:#fff;font:600 15px/1.35 system-ui,sans-serif;background:rgba(20,12,50,.92);border:1px solid var(--c,#8a5cff);box-shadow:0 8px 30px #0008,0 0 24px var(--c,#8a5cff);transition:transform .45s cubic-bezier(.2,.9,.2,1);backdrop-filter:blur(8px)}
 .o-top.on{transform:translate(-50%,0)}
-#oAdm{position:fixed;inset:0;z-index:100;background:rgba(5,3,20,.94);color:#eee;font:15px system-ui,sans-serif;overflow:auto;padding:calc(env(safe-area-inset-top,0px) + 14px) 14px 40px}
+#oAdm{position:fixed;inset:0;z-index:450;background:rgba(5,3,20,.94);color:#eee;font:15px system-ui,sans-serif;overflow:auto;padding:calc(env(safe-area-inset-top,0px) + 14px) 14px 40px}
 #oAdm h2{margin:0 0 10px}#oAdm h3{margin:18px 0 8px;font-size:14px;color:#b9a6ff}
 #oAdm input,#oAdm select,#oAdm textarea{width:100%;box-sizing:border-box;padding:11px;border-radius:10px;border:1px solid #4a3a8f;background:#150f35;color:#fff;font:inherit;margin-bottom:8px}
 #oAdm button{padding:11px 14px;border-radius:10px;border:0;background:#6d45ff;color:#fff;font:600 14px system-ui;margin:0 6px 6px 0}
 #oAdm button.s{background:#2a2060}#oAdm button.d{background:#c2335a}
-#oCd{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 58px);transform:translateX(-50%);z-index:120;text-align:center;padding:6px 16px;border-radius:14px;background:rgba(20,12,50,.9);border:1px solid #ff4fd8;color:#fff;font:600 12px system-ui;pointer-events:none}#oCd b{display:block;font:800 22px var(--display,system-ui);font-variant-numeric:tabular-nums}#oCd.hot{border-color:#ff3355;background:rgba(80,8,24,.92);color:#ff9aaa;animation:o-shake .12s linear infinite}@keyframes o-shake{0%{transform:translate(-50%,0)}25%{transform:translate(calc(-50% + 3px),1px)}50%{transform:translate(calc(-50% - 3px),-1px)}75%{transform:translate(calc(-50% + 2px),-2px)}}.o-role{font-style:normal;font-size:10px;padding:1px 6px;border-radius:6px;background:#8a5cff;color:#fff;font-weight:700}.o-role.own{background:#ffc857;color:#150f35}
-#oMu{position:fixed;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 84px);z-index:300;touch-action:manipulation;width:42px;height:42px;border-radius:50%;border:1px solid #6d45ff;background:rgba(20,12,50,.8);color:#fff;font-size:18px}`;
+#oMu{position:fixed;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);z-index:300;touch-action:manipulation;width:42px;height:42px;border-radius:50%;border:1px solid #6d45ff;background:rgba(20,12,50,.8);color:#fff;font-size:18px}`;
 document.head.appendChild(st);
 function top(txt,c,ms){const e=document.createElement('div');e.className='o-top';e.style.setProperty('--c',c);e.textContent=txt;document.body.appendChild(e);
  requestAnimationFrame(()=>requestAnimationFrame(()=>e.classList.add('on')));const rm=()=>{e.classList.remove('on');setTimeout(()=>e.remove(),500)};e.onclick=rm;setTimeout(rm,ms)}
-const banner=(t,c)=>top(t,c||'#8a5cff',9000),toast=t=>top(t,'#ffc857',5000);window.O_toast=toast;
+const banner=(t,c)=>top(t,c||'#8a5cff',9000),toast=t=>top(t,'#ffc857',5000);
 
 /* ===== Музыка главного экрана ===== */
 const mu=new Audio('menu-music.m4a');mu.loop=true;mu.preload='auto';mu.volume=0;let unlocked=false,muOn=LS('o_mu')!=='0';
@@ -1641,24 +1732,104 @@ const db=p=>CFG.databaseURL.replace(/\/$/,'')+'/live'+p+'.json';
 let token=null,pass=null;
 async function login(pw){const r=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key='+CFG.apiKey,{method:'POST',body:JSON.stringify({email:CFG.adminEmail,password:pw,returnSecureToken:true})});
  const j=await r.json();if(!j.idToken)throw new Error('Неверный пароль');token=j.idToken;pass=pw;setTimeout(()=>token=null,50*60*1000)}
-async function put(p,v){if(!token)await login(pass);const r=await fetch(db(p)+'?auth='+token,{method:'PUT',body:JSON.stringify(v)});if(!r.ok)throw new Error('Запись отклонена')}
-function onLive(d){d=d||{};if(!d.abuse&&sched)sched=null;if(d.reload)doReload(d.reload);if(d.notice)showNotice(d.notice);const m=d.msg;if(m&&m.id&&LS('o_m')!=m.id&&now()-m.ts<600000){LS('o_m',m.id);msgCard(m)}
+async function put(p,v){await ensureTok();const r=await fetch(db(p)+'?auth='+token,{method:'PUT',body:JSON.stringify(v)});if(!r.ok)throw new Error('Запись отклонена')}
+function onLive(d){if(!d)return;const m=d.msg;if(m&&m.id&&LS('o_m')!=m.id&&now()-m.ts<600000){LS('o_m',m.id);msgCard(m)}
+ const n=d.notice;if(n&&n.id&&LS('o_n')!=n.id&&now()-n.ts<900000){LS('o_n',n.id);showNotice(n.text)}
+ const R=d.reload;if(R&&R.id&&String(R.id)!==LS('o_rl')){LS('o_rl',String(R.id));if(R.id>BOOT-30000)location.reload()}
+ const pl=d.poll;if(pl&&pl.id&&LS('o_pl')!==pl.id&&PF)showPoll(pl);
+ SCH=d.sched&&d.sched.at+d.sched.dur>now()?d.sched:null;
  applyBoost(d.boost);if(d.abuse)startAbuse(d.abuse)}
 async function pull(){try{onLive(await(await fetch(db(''))).json())}catch(e){}}
 if(LIVE){pull();setInterval(pull,6000);try{const es=new EventSource(db(''));es.addEventListener('put',pull);es.addEventListener('patch',pull)}catch(e){}}
+
+/* ===== Админ-панель: 5 тапов по логотипу + пароль ===== */
+let taps=0,tt;const logo=$$('.logo');
+if(logo)logo.addEventListener('click',()=>{clearTimeout(tt);if(++taps>=5){taps=0;openAdmin()}tt=setTimeout(()=>taps=0,1500)});
+async function openAdmin(){if($$('#oAdm'))return;const p=document.createElement('div');p.id='oAdm';document.body.appendChild(p);
+ if(!LIVE){p.innerHTML='<h2>Админ-панель</h2><p>Firebase не подключён. Эффекты работают только у тебя.</p>';panel(p,false);return}
+ let r=null;try{if(PF&&PF.uid!=='local')r=await J(U('/staff/'+PF.uid))}catch(e){}
+ if(r==='admin'){ROLE='admin';try{token=await pAuth()}catch(e){}p.innerHTML='';panel(p,true);return}
+ p.innerHTML='<h2>Вход владельца</h2><input id="pw" type="password" placeholder="Пароль"><button id="go">Войти</button><button class="s" id="x">Закрыть</button><div id="er" style="color:#ff7a9c"></div>';
+ $$('#x',p).onclick=()=>p.remove();
+ $$('#go',p).onclick=async()=>{try{await login($$('#pw',p).value);ROLE='owner';if(PF&&PF.uid!=='local')await fetch(U('/staff/'+PF.uid,'',token),{method:'PUT',body:JSON.stringify('owner')});p.innerHTML='';panel(p,true)}catch(e){$$('#er',p).textContent=e.message}}}
+function panel(p,online){const isO=!online||ROLE==='owner',id=()=>now().toString(36),q=s=>$$(s,p),
+ sig=()=>({nick:PF?PF.nick:'Админ',role:isO?'Владелец':'Админ',av:PF?PF.av:0,fr:PF?(PF.fr||0):0}),
+ pick=v=>v==='rnd'?Object.keys(SKIES)[Math.floor(Math.random()*Object.keys(SKIES).length)]:v,
+ send=async(path,v,ok)=>{try{if(online)await put(path,v);else{if(path==='/boost')applyBoost(v);if(path==='/abuse')startAbuse(v);if(path==='/sched')SCH=v}toast(ok)}catch(e){toast('Ошибка: '+e.message)}},
+ need=()=>{if(!online)throw new Error('нужен вход с Firebase')},
+ sk=Object.entries(SKIES).map(([k,v])=>`<option value="${k}">${v.n} · ×${v.mult}</option>`).join('')+'<option value="rnd">Случайный</option>',
+ mk=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e};
+ p.insertAdjacentHTML('beforeend',`<h2>${isO?'Панель владельца':'Панель админа'} · ${online?'онлайн':'локально'}</h2>
+ <h3>Сообщение всем (от твоего аккаунта)</h3><textarea id="mt" rows="2" maxlength="140" placeholder="Текст (до 140 символов)"></textarea><button id="ms">Отправить всем</button>
+ <h3>Оповещение</h3><select id="nt"><option>Админ-абьюз начнётся через 5 минут</option><option>Админ-абьюз начнётся через 1 час</option><option>Скоро обновление: игра перезагрузится</option><option>Начался розыгрыш, заходи в игру</option><option value="">Свой текст ниже</option></select><input id="nx" maxlength="100" placeholder="Свой текст"><button id="nb">Оповестить</button>
+ <h3>Обновление</h3><button class="d" id="rl">Перезагрузить игру у всех</button>
+ <h3>Бусты всем</h3><button data-b="coins:2">Монеты ×2</button><button data-b="coins:5">Монеты ×5</button><button data-b="life:1">+1 жизнь</button><button data-b="shield:1">Щит</button><button data-b="magnet:1">Магнит</button>
+ <select id="bd"><option value="1">на 1 минуту</option><option value="5" selected>на 5 минут</option><option value="15">на 15 минут</option><option value="60">на 1 час</option></select>
+ <h3>Админ-абьюз сейчас</h3><select id="as">${sk}</select><select id="ad"><option value="1">1 минута</option><option value="5" selected>5 минут</option><option value="15">15 минут</option><option value="30">30 минут</option></select><button id="as1">Запустить</button><button class="d" id="as0">Остановить</button>
+ <h3>Запланировать абьюз</h3><select id="ss">${sk}</select><input id="sa" type="datetime-local"><select id="sd"><option value="5">5 минут</option><option value="15" selected>15 минут</option><option value="30">30 минут</option><option value="60">1 час</option></select><button id="sp">Запланировать</button><button class="d" id="sx">Отменить план</button>
+ <h3>Опрос</h3><input id="pq" maxlength="120" placeholder="Вопрос"><div id="po"></div><button class="s" id="pa">Добавить вариант</button><button id="pp">Опубликовать</button><button class="s" id="pr">Кто что ответил</button><button class="d" id="px">Снять опрос</button><div id="pres"></div>
+ <h3>Случайный выбор и розыгрыш</h3><select id="dm"><option value="u">Случайный игрок</option><option value="a">Случайный админ-абьюз</option><option value="l">Из своего списка</option></select>
+ <select id="dg"><option value="all">Из всех игроков</option><option value="day">Активные за 24 часа</option><option value="vip">Только VIP</option><option value="top">Топ-50 по очкам</option><option value="c">Игроки страны</option></select>
+ <select id="dc">${Object.entries(CTRY).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select><textarea id="dl" rows="3" placeholder="Свой список, по строке на вариант"></textarea><button id="dr">Выбрать</button><div id="dres"></div>
+ <h3>Подарок конкретному игроку</h3><input id="gn" placeholder="Ник игрока"><input id="gc" type="number" placeholder="Монеты"><input id="gp" type="number" placeholder="Очки"><label style="display:block;margin-bottom:8px"><input id="gvip" type="checkbox" style="width:auto"> Статус VIP</label><button id="gv">Выдать</button>
+ ${isO?`<h3>Админы</h3><input id="sn" placeholder="Ник игрока"><button id="sa2">Назначить админом</button><button class="s" id="sl2">Список</button><div id="sl"></div>
+ <h3>Освободить ник</h3><input id="fn" placeholder="Ник, который нужно освободить"><button class="d" id="fb">Освободить ник</button>
+ <h3>Событие месяца: 6 пазлов + главный приз</h3><input id="em" type="month"><input id="et" maxlength="40" placeholder="Название события"><input id="es" maxlength="80" placeholder="Подзаголовок">
+ <div style="display:flex;gap:8px;margin-bottom:8px"><input id="e1" type="color" value="#6d45ff" style="height:44px"><input id="e2" type="color" value="#14b8a6" style="height:44px"></div>
+ ${[0,1,2,3,4,5].map(i=>`<div style="margin-bottom:10px"><input class="pn" maxlength="24" placeholder="Пазл ${i+1}: название и аватара"><small>Картинка пазла</small><input class="pf" type="file" accept="image/*"><small>Аватар (необязательно)</small><input class="pa" type="file" accept="image/*"></div>`).join('')}
+ <input id="gn2" maxlength="24" placeholder="Главный приз: название 7-го аватара"><small>Картинка главного приза</small><input id="gf" type="file" accept="image/*"><small>Аватар главного приза (необязательно)</small><input id="gaf" type="file" accept="image/*">
+ <button id="ev1">Опубликовать событие</button><button class="s" id="evl">Список событий</button><div id="evo"></div>`:''}
+ <h3>Сервис</h3><button class="d" id="cl">Очистить сообщение</button><button class="s" id="x">Закрыть</button>`);
+ const mins=()=>+q('#bd').value*60000,ask=(f)=>async()=>{try{need();await f()}catch(e){toast('Ошибка: '+e.message)}};
+ q('#ms').onclick=()=>{const t=q('#mt').value.trim();if(t)send('/msg',{id:id(),text:t,ts:now(),...sig()},'Отправлено')};
+ q('#nb').onclick=()=>{const t=q('#nt').value||q('#nx').value.trim();if(t)send('/notice',{id:id(),text:t,ts:now()},'Оповещение отправлено')};
+ q('#rl').onclick=()=>send('/reload',{id:now()},'Перезагрузка отправлена');
+ p.querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>{const[ty,v]=b.dataset.b.split(':');send('/boost',{id:id(),type:ty,val:+v,until:now()+mins()},'Буст запущен')});
+ q('#as1').onclick=()=>send('/abuse',{id:id(),sky:pick(q('#as').value),until:now()+q('#ad').value*60000},'Абьюз запущен');
+ q('#as0').onclick=()=>{if(online)put('/abuse',null);endAbuse();toast('Остановлено')};
+ q('#sp').onclick=()=>{const at=new Date(q('#sa').value).getTime();if(!at||at<now()){toast('Выбери время в будущем');return}send('/sched',{id:id(),sky:pick(q('#ss').value),at,dur:+q('#sd').value*60000},'Абьюз запланирован')};
+ q('#sx').onclick=()=>{if(online)put('/sched',null);SCH=null;toast('План отменён')};
+ const po=q('#po'),addOpt=t=>{const d=mk('div');d.style.marginBottom='8px';const i=mk('input');i.className='ot';i.placeholder='Вариант ответа';i.maxLength=60;i.value=t||'';const l=mk('label');l.style.cssText='display:block;font-size:13px';const c=mk('input');c.type='checkbox';c.className='oa';c.style.width='auto';l.appendChild(c);l.appendChild(document.createTextNode(' спросить, что именно'));d.appendChild(i);d.appendChild(l);po.appendChild(d)};addOpt('Да');addOpt('Нет');
+ q('#pa').onclick=()=>addOpt('');
+ q('#pp').onclick=ask(async()=>{const qq=q('#pq').value.trim(),opts=[...po.children].map(d=>({t:d.querySelector('.ot').value.trim(),ask:d.querySelector('.oa').checked})).filter(o=>o.t);if(!qq||opts.length<2)throw new Error('нужны вопрос и минимум 2 варианта');await put('/poll',{id:id(),q:qq,opts,ts:now()});toast('Опрос опубликован')});
+ q('#px').onclick=ask(async()=>{await put('/poll',null);toast('Опрос снят')});
+ q('#pr').onclick=ask(async()=>{const pl=await J(U('/live/poll'));if(!pl||!pl.id)throw new Error('нет активного опроса');await ensureTok();const rs=await J(U('/polls/'+pl.id,'',token))||{},arr=Object.values(rs),cnt=(pl.opts||[]).map(()=>0);arr.forEach(v=>{if(cnt[v.o]!=null)cnt[v.o]++});
+  const o=q('#pres');o.innerHTML='';o.appendChild(mk('p','Опрос: '+pl.q+' · ответили: '+arr.length));(pl.opts||[]).forEach((op,i)=>o.appendChild(mk('div',op.t+': '+cnt[i])));
+  arr.sort((a,b)=>b.ts-a.ts).forEach(v=>{const d=mk('div');d.style.cssText='display:flex;gap:8px;align-items:center;margin:6px 0;padding:6px;background:#150f35;border-radius:10px';d.innerHTML=avH(v.av||0,28,v.fr||0);d.appendChild(mk('span',(v.nick||'?')+' — '+(v.a||'')+(v.txt?': '+v.txt:'')));o.appendChild(d)})});
+ q('#dr').onclick=ask(async()=>{const m=q('#dm').value,o=q('#dres');o.innerHTML='';
+  if(m==='a'){const k=pick('rnd');q('#as').value=k;o.appendChild(mk('p','Выпал абьюз: '+SKIES[k].n));return}
+  if(m==='l'){const l=q('#dl').value.split('\n').map(s=>s.trim()).filter(Boolean);if(!l.length)throw new Error('список пуст');o.appendChild(mk('p','Выпало: '+l[Math.floor(Math.random()*l.length)]));return}
+  let us=vals(await J(U('/users')));const g=q('#dg').value;if(g==='day')us=us.filter(u=>u.ts>now()-864e5);if(g==='vip')us=us.filter(u=>u.vip);if(g==='top')us=us.sort((a,b)=>(b.pts||0)-(a.pts||0)).slice(0,50);if(g==='c')us=us.filter(u=>u.country===q('#dc').value);
+  if(!us.length)throw new Error('нет подходящих игроков');const w=us[Math.floor(Math.random()*us.length)],d=mk('div');d.style.cssText='display:flex;gap:10px;align-items:center;margin:8px 0';d.innerHTML=avH(w.av,48,w.fr||0);d.appendChild(mk('b',w.nick+' (из '+us.length+')'));o.appendChild(d);
+  const b1=mk('button','Подставить в подарок');b1.onclick=()=>{q('#gn').value=w.nick;q('#gn').scrollIntoView()};const b2=mk('button','Объявить всем');b2.className='s';b2.onclick=()=>send('/msg',{id:id(),text:'Победитель розыгрыша: '+w.nick+'!',ts:now(),...sig()},'Объявлено');o.appendChild(b1);o.appendChild(b2)});
+ q('#gv').onclick=ask(async()=>{const n=q('#gn').value.trim().toLowerCase(),u=await J(U('/nicks/'+n));if(!u)throw new Error('ник не найден');await ensureTok();
+  const v={id:id(),coins:+q('#gc').value||0,pts:+q('#gp').value||0,vip:q('#gvip').checked?1:0};await fetch(U('/gifts/'+u+'/'+v.id,'',token),{method:'PUT',body:JSON.stringify(v)});toast('Выдано игроку '+n)});
+ q('#cl').onclick=()=>online&&put('/msg',null);q('#x').onclick=()=>p.remove();
+ if(isO&&q('#sa2')){
+  const loadStaff=ask(async()=>{const o=q('#sl');o.textContent='Загрузка...';const s=await J(U('/staff'))||{};o.innerHTML='';for(const[u,r]of Object.entries(s)){const nick=await J(U('/users/'+u+'/nick'))||u,d=mk('div',nick+' — '+(r==='owner'?'Владелец':'Админ')+' ');d.style.margin='6px 0';if(r!=='owner'){const b=mk('button','Снять');b.className='d';b.onclick=async()=>{await ensureTok();await fetch(U('/staff/'+u,'',token),{method:'DELETE'});d.remove()};d.appendChild(b)}o.appendChild(d)}});
+  q('#fb').onclick=ask(async()=>{const key=nkEnc(q('#fn').value),uid=await J(U('/nicks/'+key));if(!uid||typeof uid!=='string')throw new Error('такого ника нет или он уже свободен');await ensureTok();const r=await fetch(U('/nicks/'+key,'',token),{method:'DELETE'});if(!r.ok)throw new Error('запись отклонена: обнови правила Firebase из README-ADMIN.txt');try{await fetch(U('/users/'+uid,'',token),{method:'DELETE'})}catch(e){}toast('Ник освобождён: '+q('#fn').value.trim())});
+  q('#sl2').onclick=loadStaff;q('#sa2').onclick=ask(async()=>{const n=q('#sn').value.trim().toLowerCase(),u=await J(U('/nicks/'+n));if(!u)throw new Error('ник не найден');await ensureTok();await fetch(U('/staff/'+u,'',token),{method:'PUT',body:JSON.stringify('admin')});toast('Назначен админом: '+n)});
+  const shrink=(f,sz,qq)=>new Promise((ok,no)=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=c.height=sz;const x=c.getContext('2d'),m=Math.min(im.width,im.height);x.drawImage(im,(im.width-m)/2,(im.height-m)/2,m,m,0,0,sz,sz);ok(c.toDataURL('image/jpeg',qq))};im.onerror=no;im.src=URL.createObjectURL(f)});
+  q('#ev1').onclick=ask(async()=>{const m=q('#em').value,fs=[...p.querySelectorAll('.pf')],as=[...p.querySelectorAll('.pa')],ns=[...p.querySelectorAll('.pn')],gf=q('#gf').files[0],gaf=q('#gaf').files[0];
+   if(!m)throw new Error('выбери месяц');if(fs.some(f=>!f.files[0])||!gf)throw new Error('нужны 6 картинок пазлов и картинка главного приза');toast('Готовлю картинки...');
+   const[y,mo]=m.split('-').map(Number),pz=[];for(let i=0;i<6;i++){const f=fs[i].files[0];pz.push({n:ns[i].value.trim()||'Пазл '+(i+1),img:await shrink(f,600,.7),av:await shrink(as[i].files[0]||f,96,.8)})}
+   const ev={title:q('#et').value.trim()||'Событие',sub:q('#es').value.trim(),c1:q('#e1').value,c2:q('#e2').value,pz,gp:{n:q('#gn2').value.trim()||'Главный приз',img:await shrink(gf,360,.75),av:await shrink(gaf||gf,96,.8)},start:new Date(y,mo-1,1).getTime(),end:new Date(y,mo,1).getTime()-1,v:now()};
+   await ensureTok();const r=await fetch(U('/events/'+m,'',token),{method:'PUT',body:JSON.stringify(ev)});if(!r.ok)throw new Error('запись отклонена, проверь правила');toast('Событие опубликовано')});
+  q('#evl').onclick=ask(async()=>{const k=Object.keys(await J(U('/events','shallow=true'))||{}),o=q('#evo');o.innerHTML=k.length?k.map(x=>`<div style="margin:6px 0">${x} <button class="d" data-k="${x}">Удалить</button></div>`).join(''):'Событий нет';
+   o.querySelectorAll('[data-k]').forEach(b=>b.onclick=async()=>{await ensureTok();await fetch(U('/events/'+b.dataset.k,'',token),{method:'DELETE'});b.parentNode.remove()})})}}
 
 /* ===== Профиль, очки, серия дней, рейтинги ===== */
 const CTRY={RU:'Россия',UA:'Украина',BY:'Беларусь',KZ:'Казахстан',UZ:'Узбекистан',AZ:'Азербайджан',AM:'Армения',GE:'Грузия',MD:'Молдова',KG:'Киргизия',TJ:'Таджикистан',LV:'Латвия',LT:'Литва',EE:'Эстония',PL:'Польша',DE:'Германия',GB:'Великобритания',US:'США',TR:'Турция',FR:'Франция',ES:'Испания',IT:'Италия',IL:'Израиль',CN:'Китай',XX:'Другая страна'};
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function avSVG(a,s){s=s||40;
- if(typeof a==='string'&&a.slice(0,5)==='data:')return `<img src="${a}" width="${s}" height="${s}" style="border-radius:50%;object-fit:cover;flex:none">`;
- const i=(+String(a||0).replace(/\D/g,'')||0)%24,t=i%4,hu=[210,330,140,40,275,8][Math.floor(i/4)%6],H=(l,sa,o)=>`hsl(${hu+(o||0)},${sa||70}%,${l}%)`;let f='';
+ if(typeof a==='string'&&a.slice(0,5)==='data:')return `<img src="${a}" width="${s}" height="${s}" style="width:${s}px;height:${s}px;border-radius:50%;object-fit:cover;aspect-ratio:1/1;display:block;flex:none">`;
+ const i=(+String(a||0).replace(/\D/g,'')||0)%27,VI=i>=24,t=VI?[0,1,3][i-24]:i%4,hu=VI?45:[210,330,140,40,275,8][Math.floor(i/4)%6],H=(l,sa,o)=>`hsl(${hu+(o||0)},${sa||70}%,${l}%)`;let f='';
  if(t===0)f=`<path d="M6 40c0-8 6-12 14-12s14 4 14 12z" fill="url(#m${i})"/><rect x="15" y="29" width="10" height="3" rx="1.5" fill="${H(50)}"/><circle cx="20" cy="18" r="12" fill="url(#m${i})"/><ellipse cx="20" cy="18.5" rx="8.5" ry="7" fill="url(#v${i})"/><path d="M14 15c1-2 3-3 5-3" stroke="#fff" stroke-width="1.6" fill="none" stroke-linecap="round" opacity=".8"/><line x1="20" y1="6" x2="20" y2="2.5" stroke="#dfe4ff"/><circle cx="20" cy="2.5" r="1.3" fill="${H(65,90)}"/>`;
  else if(t===1)f=`<rect x="12" y="29" width="16" height="9" rx="2" fill="url(#m${i})"/><rect x="5" y="14" width="3" height="8" rx="1.5" fill="${H(45)}"/><rect x="32" y="14" width="3" height="8" rx="1.5" fill="${H(45)}"/><rect x="8" y="9" width="24" height="20" rx="6" fill="url(#m${i})"/><rect x="11" y="13" width="18" height="10" rx="4" fill="#0d1030"/><circle cx="16" cy="18" r="2.6" fill="${H(65,95)}"/><circle cx="24" cy="18" r="2.6" fill="${H(65,95)}"/><circle cx="15.4" cy="17.3" r=".8" fill="#fff"/><circle cx="23.4" cy="17.3" r=".8" fill="#fff"/><rect x="15" y="25" width="10" height="2" rx="1" fill="${H(40,60)}"/><line x1="20" y1="9" x2="20" y2="4" stroke="#cfd5f5" stroke-width="1.2"/><circle cx="20" cy="3.5" r="2" fill="${H(60,95)}"/>`;
  else if(t===2)f=`<path d="M8 40c1-5 6-6 12-6s11 1 12 6z" fill="${H(30)}"/><path d="M20 5c8 0 13 7 12 15-1 8-6 14-12 14S9 28 8 20C7 12 12 5 20 5z" fill="url(#v${i})"/><path d="M20 5c8 0 13 7 12 15" fill="none" stroke="${H(78,80)}" opacity=".6"/><ellipse cx="14" cy="19" rx="4.2" ry="6" transform="rotate(20 14 19)" fill="#05030f"/><ellipse cx="26" cy="19" rx="4.2" ry="6" transform="rotate(-20 26 19)" fill="#05030f"/><circle cx="12.6" cy="16.5" r="1.3" fill="#fff"/><circle cx="24.6" cy="16.5" r="1.3" fill="#fff"/><path d="M17 28q3 2 6 0" stroke="#05030f" stroke-width="1.2" fill="none" stroke-linecap="round"/><line x1="14" y1="6" x2="10" y2="1.5" stroke="${H(70)}"/><circle cx="10" cy="1.8" r="1.5" fill="${H(75,95)}"/><line x1="26" y1="6" x2="30" y2="1.5" stroke="${H(70)}"/><circle cx="30" cy="1.8" r="1.5" fill="${H(75,95)}"/>`;
  else f=`<path d="M8 40c0-6 5-9 12-9s12 3 12 9z" fill="${H(35)}"/><path d="M9 15L11 3l7 6zM31 15L29 3l-7 6z" fill="${H(58,45,10)}"/><circle cx="20" cy="20" r="12" fill="${H(64,45,10)}"/><path d="M11.500 14l1.200-6 4 3zM28.500 14l-1.200-6-4 3z" fill="${H(80,50)}" opacity=".6"/><path d="M8 19c1-6 6-10 12-10s11 4 12 10z" fill="${H(30)}"/><circle cx="14.500" cy="20" r="4.400" fill="#0d1030" stroke="${H(70,90)}" stroke-width="1.400"/><circle cx="25.500" cy="20" r="4.400" fill="#0d1030" stroke="${H(70,90)}" stroke-width="1.400"/><circle cx="14.500" cy="20" r="2.300" fill="${H(60,95)}"/><circle cx="25.500" cy="20" r="2.300" fill="${H(60,95)}"/><rect x="18.500" y="19" width="3" height="2" fill="${H(70,90)}"/><path d="M18.500 25.500l1.500 1.800 1.500-1.800z" fill="#ff8aa8"/><path d="M20 27.300q-2 2-4 1M20 27.300q2 2 4 1" stroke="#2a1a3a" stroke-width=".9" fill="none"/>`;
- return `<svg width="${s}" height="${s}" viewBox="0 0 40 40" style="border-radius:50%;flex:none"><defs><radialGradient id="b${i}" cx=".5" cy=".3" r=".9"><stop offset="0" stop-color="${H(32)}"/><stop offset="1" stop-color="${H(8,60)}"/></radialGradient><linearGradient id="m${i}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f4f6ff"/><stop offset="1" stop-color="#9aa3c7"/></linearGradient><radialGradient id="v${i}" cx=".35" cy=".3" r=".9"><stop offset="0" stop-color="${H(55,80)}"/><stop offset="1" stop-color="${H(12,70)}"/></radialGradient></defs><rect width="40" height="40" fill="url(#b${i})"/><circle cx="6" cy="8" r=".7" fill="#fff"/><circle cx="34" cy="6" r=".6" fill="#fff"/><circle cx="35" cy="31" r=".7" fill="#fff"/>${f}</svg>`}
-const FR=[null,{n:'Лёд',bg:'linear-gradient(135deg,#d8f7ff,#4aa8ff)',gl:'#7fd4ff'},{n:'Огонь',bg:'linear-gradient(135deg,#ffd166,#ff4d2e)',gl:'#ff7a2e'},{n:'Золото',bg:'linear-gradient(135deg,#fff3a8,#d89a14)',gl:'#ffd166'},{n:'Радуга',bg:'conic-gradient(#ff5470,#ffd166,#7dffb0,#3ee6ff,#b07cff,#ff5470)',gl:'#b07cff',spin:1}];
+ return `<svg width="${s}" height="${s}" viewBox="0 0 40 40" style="border-radius:50%;flex:none"><defs><radialGradient id="b${i}" cx=".5" cy=".3" r=".9"><stop offset="0" stop-color="${H(32)}"/><stop offset="1" stop-color="${H(8,60)}"/></radialGradient><linearGradient id="m${i}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f4f6ff"/><stop offset="1" stop-color="#9aa3c7"/></linearGradient><radialGradient id="v${i}" cx=".35" cy=".3" r=".9"><stop offset="0" stop-color="${H(55,80)}"/><stop offset="1" stop-color="${H(12,70)}"/></radialGradient></defs><rect width="40" height="40" fill="url(#b${i})"/><circle cx="6" cy="8" r=".7" fill="#fff"/><circle cx="34" cy="6" r=".6" fill="#fff"/><circle cx="35" cy="31" r=".7" fill="#fff"/>${f}${VI?'<path d="M12 8l3 4 5-6 5 6 3-4-1 7H13z" fill="#ffd166" stroke="#a66a00" stroke-width=".6"/>':''}${window.O_X&&!VI?'<path d="M10 14c3-9 15-12 21-1z" fill="#e8283a"/><rect x="9" y="13" width="23" height="3" rx="1.5" fill="#fff"/><circle cx="31" cy="11.5" r="2.2" fill="#fff"/>':''}</svg>`}
+const FR=[null,{n:'Лёд',bg:'linear-gradient(135deg,#d8f7ff,#4aa8ff)',gl:'#7fd4ff'},{n:'Огонь',bg:'linear-gradient(135deg,#ffd166,#ff4d2e)',gl:'#ff7a2e'},{n:'Золото',bg:'linear-gradient(135deg,#fff3a8,#d89a14)',gl:'#ffd166'},{n:'Радуга',bg:'conic-gradient(#ff5470,#ffd166,#7dffb0,#3ee6ff,#b07cff,#ff5470)',gl:'#b07cff'},{n:'VIP',bg:'linear-gradient(135deg,#ffe29a,#9b5de5)',gl:'#ffd166'}];
 function avH(a,s,fr){const f=FR[fr|0];if(!f)return avSVG(a,s);const p=Math.max(2,Math.round(s*.07));return `<span class="o-fr${f.spin?' spin':''}" style="--bg:${f.bg};width:${s+p*2}px;height:${s+p*2}px;padding:${p}px;box-shadow:0 0 ${Math.round(s*.3)}px ${f.gl}">${avSVG(a,s)}</span>`}
 const U=(p,q,t)=>CFG.databaseURL.replace(/\/$/,'')+p+'.json?'+(q?q+'&':'')+(t?'auth='+t:''),J=async u=>(await fetch(u)).json();
 const dayKey=d=>{d=d||new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
@@ -1669,30 +1840,91 @@ let PF=null;try{PF=JSON.parse(LS('o_pf')||'null')}catch(e){}
 const savePF=()=>LS('o_pf',JSON.stringify(PF));
 let pTok=null,pExp=0;
 const myUid=()=>{try{return JSON.parse(LS('o_pa')).uid}catch(e){return null}};
-async function pAuth(){if(pTok&&now()<pExp)return pTok;let a=null;try{a=JSON.parse(LS('o_pa'))}catch(e){}
- if(a&&a.rt){const r=await fetch('https://securetoken.googleapis.com/v1/token?key='+CFG.apiKey,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'grant_type=refresh_token&refresh_token='+encodeURIComponent(a.rt)}),j=await r.json();
-  if(j.id_token){pTok=j.id_token;pExp=now()+50*60000;LS('o_pa',JSON.stringify({rt:j.refresh_token,uid:j.user_id}));return pTok}}
- const r=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:signUp?key='+CFG.apiKey,{method:'POST',body:JSON.stringify({returnSecureToken:true})}),j=await r.json();
- if(!j.idToken)throw new Error('Включи Anonymous в Firebase → Authentication');pTok=j.idToken;pExp=now()+50*60000;LS('o_pa',JSON.stringify({rt:j.refreshToken,uid:j.localId}));return pTok}
-async function syncPF(){if(!LIVE||!PF||PF.uid==='local')return;try{const t=await pAuth();await fetch(U('/users/'+PF.uid,'',t),{method:'PUT',body:JSON.stringify({nick:PF.nick,country:PF.country,av:PF.av,fr:PF.fr||0,pts:PF.pts,wk:PF.wk,lg:PF.lg,streak:PF.streak,last:PF.last,vip:PF.vip||0,ts:now()})})}catch(e){}}
+async function pAuth(){
+ if(pTok&&now()<pExp)return pTok;let a=null;try{a=JSON.parse(LS('o_pa'))}catch(e){}
+ if(!a||!a.rt){sessionLost();throw new Error('Нужно войти заново')}
+ let j;try{j=await(await fetch('https://securetoken.googleapis.com/v1/token?key='+CFG.apiKey,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'grant_type=refresh_token&refresh_token='+encodeURIComponent(a.rt)})).json()}catch(e){throw new Error('Нет связи с сервером')}
+ if(j.id_token){pTok=j.id_token;pExp=now()+50*60000;LS('o_pa',JSON.stringify({rt:j.refresh_token||a.rt,uid:j.user_id||a.uid}));return pTok}
+ if(/TOKEN_EXPIRED|USER_DISABLED|USER_NOT_FOUND|INVALID_REFRESH_TOKEN|MISSING_REFRESH_TOKEN/.test(String(j.error&&j.error.message))){sessionLost();throw new Error('Вход устарел, войди заново')}
+ throw new Error('Не удалось обновить вход')}
+/* ---- аккаунты: ник + пароль. Под капотом у каждого игрока случайный служебный email, он лежит в /users/uid/em ---- */
+const nkEnc=n=>encodeURIComponent(String(n).trim().toLowerCase());
+const rndEmail=()=>{let r='';try{r=Array.from(crypto.getRandomValues(new Uint8Array(12))).map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){for(let i=0;i<24;i++)r+=Math.floor(Math.random()*16).toString(16)}return 'p'+r+'@orbita-game.app'};
+async function authCall(method,body){
+ let j;try{j=await(await fetch('https://identitytoolkit.googleapis.com/v1/accounts:'+method+'?key='+CFG.apiKey,{method:'POST',body:JSON.stringify(body)})).json()}catch(e){throw new Error('Нет связи с сервером. Проверь интернет.')}
+ if(j.error){const m=String(j.error.message||'');
+  if(/INVALID_LOGIN_CREDENTIALS|INVALID_PASSWORD|EMAIL_NOT_FOUND/.test(m))throw new Error('Неверный ник или пароль');
+  if(/TOO_MANY_ATTEMPTS/.test(m))throw new Error('Слишком много попыток. Подожди пару минут.');
+  if(/WEAK_PASSWORD/.test(m))throw new Error('Пароль слишком простой: нужно минимум 6 символов.');
+  if(/OPERATION_NOT_ALLOWED|ADMIN_ONLY/.test(m))throw new Error('В Firebase не включён вход по Email/Password (см. README-ADMIN.txt).');
+  throw new Error('Ошибка входа: '+m.slice(0,60))}
+ return j}
+let lostShown=false;
+function sessionLost(){
+ try{localStorage.removeItem('o_pa')}catch(e){}pTok=null;
+ if(lostShown)return;lostShown=true;
+ askProfile('login',PF&&PF.pw?PF.nick:'',PF&&PF.pw?'Вход устарел. Введи пароль, чтобы продолжить.':'Этот аккаунт был без пароля и больше недоступен. Создай новый аккаунт или войди в другой.')}
+async function syncPF(strict){if(!LIVE||!PF||PF.uid==='local')return;try{const t=await pAuth(),r=await fetch(U('/users/'+PF.uid,'',t),{method:'PATCH',body:JSON.stringify({nick:PF.nick,country:PF.country,av:PF.av,fr:PF.fr||0,pts:PF.pts,wk:PF.wk,lg:PF.lg,streak:PF.streak,last:PF.last,vip:PF.vip||0,em:PF.em,ts:now()})});if(!r.ok)throw new Error('Не удалось сохранить профиль на сервере')}catch(e){if(strict)throw e}}
 async function rollWeek(){const w=weekId();if(PF.wkId===w&&PF.lg)return;PF.wkId=w;PF.wk=0;let G=1;
  if(LIVE){try{G=Math.max(1,Math.ceil(Object.keys(await J(U('/users','shallow=true'))||{}).length/25))}catch(e){}}
  let x=0;for(const c of String(PF.uid))x=(x*31+c.charCodeAt(0))>>>0;PF.lg=w+':'+(x%G);savePF()}
-async function register(nick,country,av){let u='local';
- if(LIVE){const t=await pAuth();u=myUid();const r=await fetch(U('/nicks/'+nick.toLowerCase(),'',t),{method:'PUT',body:JSON.stringify(u)});if(!r.ok)throw new Error('Этот ник уже занят')}
- PF={nick,country,av,uid:u,pts:0,wk:0,wkId:'',lg:'',streak:0,last:'',vip:0};await rollWeek();savePF();syncPF()}
+async function register(nick,country,av,pw){
+ let u='local',em='';
+ if(LIVE){
+  const key=nkEnc(nick);let taken;
+  try{taken=await J(U('/nicks/'+key))}catch(e){throw new Error('Нет связи с сервером. Проверь интернет.')}
+  if(taken&&taken.error)throw new Error('Не удалось проверить ник. Попробуй ещё раз.');
+  if(taken)throw new Error('Этот ник уже занят');
+  em=rndEmail();const j=await authCall('signUp',{email:em,password:pw,returnSecureToken:true});
+  pTok=j.idToken;pExp=now()+50*60000;u=j.localId;LS('o_pa',JSON.stringify({rt:j.refreshToken,uid:u}));
+  const r=await fetch(U('/nicks/'+key,'',pTok),{method:'PUT',body:JSON.stringify(u)});if(!r.ok)throw new Error('Этот ник уже занят')}
+ PF={nick,country,av,uid:u,pts:0,wk:0,wkId:'',lg:'',streak:0,last:'',vip:0,pw:1,em,t:0};await rollWeek();
+ try{await syncPF(true)}catch(e){
+  if(LIVE){try{await fetch(U('/nicks/'+nkEnc(nick),'',pTok),{method:'DELETE'})}catch(_){}}
+  PF=null;pTok=null;try{localStorage.removeItem('o_pf');localStorage.removeItem('o_pa')}catch(_){}throw e}
+ savePF()}
+async function loginAcc(nick,pw){
+ if(!LIVE)throw new Error('Вход работает только при подключённом Firebase');
+ let uid,prof=null,s=null;
+ try{uid=await J(U('/nicks/'+nkEnc(nick)));if(!uid||typeof uid!=='string')throw new Error('Неверный ник или пароль');prof=await J(U('/users/'+uid))}
+ catch(e){throw e.message==='Неверный ник или пароль'?e:new Error('Нет связи с сервером. Проверь интернет.')}
+ if(!prof||prof.error)throw new Error('Профиль не найден');
+ if(!prof.em)throw new Error('У этого аккаунта ещё нет пароля. Открой игру на телефоне, где он был, и задай пароль: Профиль → Задать пароль.');
+ const j=await authCall('signInWithPassword',{email:prof.em,password:pw,returnSecureToken:true});
+ if(j.localId!==uid)throw new Error('Неверный ник или пароль');
+ try{s=await J(U('/evprog/'+uid,'',j.idToken))}catch(e){throw new Error('Не удалось загрузить прогресс. Попробуй ещё раз.')}
+ if(s&&s.error)throw new Error('Не удалось загрузить прогресс. Попробуй ещё раз.');
+ // network part is done: only now replace the local state
+ pTok=j.idToken;pExp=now()+50*60000;LS('o_pa',JSON.stringify({rt:j.refreshToken,uid}));
+ for(const k of['o_ev','o_pt','o_evc','o_b'])try{localStorage.removeItem(k)}catch(e){}
+ Object.assign(save,{coins:0,up:{},skin:'base',skins:['base'],best:{},diff:1});
+ PF={nick:prof.nick||nick,country:prof.country||'XX',av:prof.av||0,uid,pts:+prof.pts||0,wk:+prof.wk||0,wkId:String(prof.lg||'').split(':')[0],lg:prof.lg||'',streak:+prof.streak||0,last:prof.last||'',vip:prof.vip?1:0,fr:+prof.fr||0,pw:1,em:prof.em,t:0};
+ if(s&&!s.error){applyProg(s);PF.t=+s.t||0}else{persist()}
+ savePF();await rollWeek();showCoins();applyWorld();lostShown=false;
+ toast('С возвращением, '+PF.nick+'!')}
+async function setPassword(pw){
+ const t=await pAuth();if(myUid()&&myUid()!==PF.uid)throw new Error('Сессия не совпадает с профилем. Выйди и войди заново.');
+ const em=rndEmail(),j=await authCall('update',{idToken:t,email:em,password:pw,returnSecureToken:true});
+ if(j.idToken){pTok=j.idToken;pExp=now()+50*60000;LS('o_pa',JSON.stringify({rt:j.refreshToken,uid:PF.uid}))}
+ PF.em=em;PF.pw=1;savePF();await syncPF(true);pushProg()}
+async function logout(){
+ PF.t=now();savePF();try{await pushProg();await syncPF()}catch(e){}
+ for(const k of['o_pf','o_pa','o_ev','o_pt','o_evc','o_b','orbita-v3'])try{localStorage.removeItem(k)}catch(e){}
+ location.reload()}
+let giftsOn=false;function startGifts(){if(giftsOn)return;giftsOn=true;pollGifts();setInterval(pollGifts,30000)}
+window.__onPersist=()=>{if(!LIVE||!PF||PF.uid==='local')return;clearTimeout(window.__pst);window.__pst=setTimeout(()=>{try{saveAll()}catch(e){}},3000)};
 function runDone(win,b,stars,flaw){if(!PF)return;const mul=(DIFF[map.di]||{}).mul||1,p=win?Math.round(b*1.5*mul)+stars*20:Math.round(b*.4*mul),d=dayKey();let nd=false;
  if(PF.last!==d){PF.streak=PF.last===yest()?PF.streak+1:1;PF.last=d;nd=true}
- PF.pts+=p;PF.wk+=p;PF.t=now();savePF();rollWeek().then(syncPF);evCheck(win,b,p,flaw);if(p>0)pendingPts+=p;if(nd)top('Серия дней: '+PF.streak,'#ff9b4a',3500)}
+ PF.pts+=p;PF.wk+=p;PF.t=now();savePF();rollWeek().then(syncPF);evCheck(win,b,p,flaw);potEarn(win,flaw);worldWin(win);if(p>0)pendingPts+=p;if(nd)top('Серия дней: '+PF.streak,'#ff9b4a',3500)}
 const _lose=lose;lose=function(){const b=basses;_lose();runDone(false,b,0,false)};
 const _win=win;win=function(){const b=basses,pc=map.total?b/map.total:1,fl=lives>=maxLives;_win();runDone(true,b,pc>=.8?3:pc>=.5?2:1,fl)};
 async function pollGifts(){if(!LIVE||!PF||PF.uid==='local')return;try{const t=await pAuth(),gf=await J(U('/gifts/'+PF.uid,'',t));if(!gf)return;const ms=[];
- for(const v of Object.values(gf)){if(v.coins){_add(v.coins);ms.push('монеты +'+v.coins)}if(v.pts){PF.pts+=v.pts;PF.wk+=v.pts;ms.push('очки +'+v.pts)}if(v.vip){PF.vip=1;ms.push('статус VIP')}}
+ for(const v of Object.values(gf)){if(v.coins){addDirect(v.coins);ms.push('монеты +'+v.coins)}if(v.pts){PF.pts+=v.pts;PF.wk+=v.pts;ms.push('очки +'+v.pts)}if(v.vip){PF.vip=1;PF.frs=PF.frs||[];if(!PF.frs.includes(5))PF.frs.push(5);ms.push('статус VIP')}}
  savePF();await fetch(U('/gifts/'+PF.uid,'',t),{method:'DELETE'});syncPF();top('Подарок от администратора: '+ms.join(', '),'#ffc857',8000)}catch(e){}}
 
 /* сообщение админа: аватар, ник, роль */
-function msgCard(m){const e=document.createElement('div');e.className='o-top o-msg';e.style.setProperty('--c',m.role==='Владелец'?'#ffc857':'#8a5cff');
- e.innerHTML=`<div class="o-mh">${avSVG(m.av,40)}<div><b class="o-n"></b><span class="o-r"></span></div></div><p class="o-t"></p>`;
+function msgCard(m){const e=document.createElement('div'),own=m.role==='Владелец';e.className='o-top o-msg';e.style.setProperty('--c',own?'#ffc857':'#8a5cff');
+ e.innerHTML=`<div class="o-mh">${avH(m.av,40,m.fr||0)}<div><b class="o-n"></b><span class="o-r"></span></div></div><p class="o-t"></p>`;
  e.querySelector('.o-n').textContent=m.nick||'Админ';e.querySelector('.o-r').textContent=m.role||'Админ';e.querySelector('.o-t').textContent=m.text;
  document.body.appendChild(e);requestAnimationFrame(()=>requestAnimationFrame(()=>e.classList.add('on')));const rm=()=>{e.classList.remove('on');setTimeout(()=>e.remove(),500)};e.onclick=rm;setTimeout(rm,11000)}
 
@@ -1700,7 +1932,7 @@ function msgCard(m){const e=document.createElement('div');e.className='o-top o-m
 const st2=document.createElement('style');st2.textContent=`
 .o-msg{text-align:left;width:min(92vw,420px);padding:12px 14px}.o-mh{display:flex;gap:10px;align-items:center;margin-bottom:6px}.o-n{display:block;font-size:15px}
 .o-r{display:inline-block;margin-top:2px;padding:1px 8px;border-radius:8px;font-size:11px;background:var(--c);color:#150f35}.o-t{margin:0;font-weight:500;word-break:break-word}
-.o-sheet{position:fixed;inset:0;z-index:250;background:rgba(5,3,20,.96);color:#eee;font:15px system-ui,sans-serif;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px)}
+.o-sheet{position:fixed;inset:0;z-index:250;background:#070418;color:#eee;font:15px system-ui,sans-serif;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px)}
 .o-bar{display:flex;gap:6px;padding:10px;overflow-x:auto}.o-bar button{flex:none;padding:9px 13px;border-radius:18px;border:1px solid #4a3a8f;background:#150f35;color:#ddd;font:600 13px system-ui}
 .o-bar button.on{background:#6d45ff;color:#fff}.o-bar .x{margin-left:auto;background:#2a2060}.o-body{flex:1;overflow:auto;padding:4px 12px 30px}
 .o-row{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;margin-bottom:5px;background:#120c2c}.o-row.me{background:#2c1f6b;outline:1px solid #8a5cff}
@@ -1713,16 +1945,43 @@ const st2=document.createElement('style');st2.textContent=`
 #oReg .go{width:100%;padding:14px;border:0;border-radius:12px;background:#6d45ff;color:#fff;font:700 16px system-ui}#oReg .er{color:#ff7a9c;min-height:20px}
 #oChip{display:flex;align-items:center;gap:10px;margin:8px 0;padding:8px 10px;border-radius:14px;background:rgba(109,69,255,.18);cursor:pointer}#oChip small{display:block;opacity:.75}`;
 document.head.appendChild(st2);
-function askProfile(){const o=document.createElement('div');o.id='oReg';let av=0;
- o.innerHTML=`<h2 style="margin:0 0 6px">Добро пожаловать в Орбиту</h2><p style="color:#a99fd6;margin:0 0 14px">Придумай ник. Его можно задать только один раз.</p>
- <label>Ник (3–16 символов: буквы, цифры, _)</label><input id="rn" maxlength="16" autocomplete="off"><label>Страна</label><select id="rc">${Object.entries(CTRY).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select>
- <label>Аватар</label><div class="o-ava">${Array.from({length:24},(_,i)=>`<button type="button" data-a="${i}">${avSVG(i,56)}</button>`).join('')}</div><div class="er"></div><button class="go">Начать</button>`;
- document.body.appendChild(o);const sel=()=>o.querySelectorAll('.o-ava button').forEach(b=>b.classList.toggle('on',+b.dataset.a===av));sel();
- o.querySelectorAll('.o-ava button').forEach(b=>b.onclick=()=>{av=+b.dataset.a;sel()});
- o.querySelector('.go').onclick=async()=>{const n=o.querySelector('#rn').value.trim(),er=o.querySelector('.er');if(!/^[A-Za-z0-9_А-Яа-яЁё]{3,16}$/.test(n)){er.textContent='Ник: 3–16 символов, только буквы, цифры и _';return}
-  er.textContent='Проверяю...';try{await register(n,o.querySelector('#rc').value,av);o.remove();chip();pollGifts();setInterval(pollGifts,30000);pullProg()}catch(e){er.textContent=e.message}}}
+function askProfile(mode,pre,note){
+ const old=$$('#oReg');if(old)old.remove();
+ const o=document.createElement('div');o.id='oReg';let av=0;mode=mode||'create';
+ const eye='<label class="o-eye"><input type="checkbox" class="sp"> Показать пароль</label>';
+ if(mode==='login')o.innerHTML=`<h2 style="margin:0 0 6px">Вход в аккаунт</h2><p class="o-note"></p>
+ <label>Ник</label><input id="ln" maxlength="16" autocomplete="username" autocapitalize="none" spellcheck="false">
+ <label>Пароль</label><input id="lp" type="password" autocomplete="current-password">${eye}<div class="er"></div>
+ <button class="go" type="button">Войти</button><button class="lk" type="button">Создать новый аккаунт</button>`;
+ else o.innerHTML=`<h2 style="margin:0 0 6px">Добро пожаловать в Орбиту</h2><p class="o-note"></p>
+ <label>Ник (3–16 символов: буквы, цифры, _)</label><input id="rn" maxlength="16" autocomplete="username" autocapitalize="none" spellcheck="false">
+ <label>Пароль (минимум 6 символов)</label><input id="rp" type="password" autocomplete="new-password">${eye}
+ <label>Страна</label><select id="rc">${Object.entries(CTRY).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select>
+ <label>Аватар</label><div class="o-ava">${Array.from({length:24},(_,i)=>`<button type="button" data-a="${i}">${avSVG(i,56)}</button>`).join('')}</div><div class="er"></div>
+ <button class="go" type="button">Создать аккаунт</button><button class="lk" type="button">Войти в аккаунт</button>`;
+ o.querySelector('.o-note').textContent=note||(mode==='login'?'Введи ник и пароль, которые указывал при создании аккаунта.':'Придумай ник и пароль. С ними можно войти с любого телефона, даже если игра слетит. Ник задаётся один раз, пароль восстановить нельзя: запомни его.');
+ document.body.appendChild(o);
+ const er=o.querySelector('.er'),go=o.querySelector('.go');
+ o.querySelector('.sp').onchange=e=>o.querySelectorAll('input[type=password],input[data-pw]').forEach(i=>{i.type=e.target.checked?'text':'password';i.dataset.pw=1});
+ o.querySelector('.lk').onclick=()=>askProfile(mode==='login'?'create':'login');
+ let tp=0,tt2;o.querySelector('h2').onclick=()=>{clearTimeout(tt2);if(++tp>=5){tp=0;openAdmin()}tt2=setTimeout(()=>tp=0,1500)};
+ o.querySelectorAll('input:not([type=checkbox])').forEach(i=>i.addEventListener('keydown',e=>{if(e.key==='Enter')go.click()}));
+ const done=()=>{o.remove();chip();startGifts();if(mode!=='login')pullProg()};
+ if(mode==='login'){
+  if(pre)o.querySelector('#ln').value=pre;
+  go.onclick=async()=>{const n=o.querySelector('#ln').value.trim(),pw=o.querySelector('#lp').value;if(!n||!pw){er.textContent='Введи ник и пароль';return}
+   er.textContent='Вхожу...';go.disabled=true;try{await loginAcc(n,pw);done()}catch(e){er.textContent=e.message}finally{go.disabled=false}}
+ }else{
+  const sel=()=>o.querySelectorAll('.o-ava button').forEach(b=>b.classList.toggle('on',+b.dataset.a===av));sel();
+  o.querySelectorAll('.o-ava button').forEach(b=>b.onclick=()=>{av=+b.dataset.a;sel()});
+  go.onclick=async()=>{const n=o.querySelector('#rn').value.trim(),pw=o.querySelector('#rp').value;
+   if(!/^[A-Za-z0-9_А-Яа-яЁё]{3,16}$/.test(n)){er.textContent='Ник: 3–16 символов, только буквы, цифры и _';return}
+   if(pw.length<6){er.textContent='Пароль: минимум 6 символов';return}
+   er.textContent='Создаю аккаунт...';go.disabled=true;try{await register(n,o.querySelector('#rc').value,av,pw);done()}catch(e){er.textContent=e.message}finally{go.disabled=false}}
+ }
+}
 function chip(){const b=document.getElementById('oAv');if(!b||!PF)return;const k=PF.av+'|'+(PF.fr||0);if(b.dataset.k!==k){b.dataset.k=k;b.innerHTML=avH(PF.av,46,PF.fr)}}
-const lbRow=(i,u,v,me)=>`<div class="o-row${me?' me':''}"><b>${i+1}</b>${avH(u.av,36,u.fr)}<span>${esc(u.nick)}${u.vip?' <i class="o-vip">VIP</i>':''}<small>${CTRY[u.country]||''}</small></span><em>${v}</em></div>`;
+const lbRow=(i,u,v,me)=>`<div class="o-row${me?' me':''}"><b>${i+1}</b>${avH(u.av,36,u.fr)}<span>${esc(u.nick)}${u.vip?' <i class="o-vip">VIP</i>':''}${rb(u.uid)}<small>${CTRY[u.country]||''}</small></span><em>${v}</em></div>`;
 function botsFor(lg,n){let s=0;for(const c of lg)s=(s*31+c.charCodeAt(0))>>>0;const r=()=>(s=(s*1664525+1013904223)>>>0)/4294967296,
  N=['Nova','Orion','Lyra','Vega','Atlas','Zeta','Kai','Mira','Rigel','Juno','Sirius','Pulsar','Comet','Echo','Dax','Luna','Argo','Nyx','Titan','Apex','Cygnus','Hydra','Talos','Vesper','Kepler','Draco','Aster','Quark','Helix','Ion'],
  fr=Math.min(1,((Date.now()/864e5+3)%7)/7+.08);return Array.from({length:n},(_,i)=>({nick:N[(i*7+Math.floor(r()*30))%30]+Math.floor(r()*90+10),av:Math.floor(r()*24),wk:Math.round((80+r()*900)*fr)}))}
@@ -1734,28 +1993,34 @@ function openPF(tab){$$('#oPf')&&$$('#oPf').remove();const o=document.createElem
    <div class="o-st"><div><b>${PF.pts}</b><small>очков всего</small></div><div><b>${PF.wk}</b><small>очков за неделю</small></div><div><b>${liveStreak(PF)}</b><small>дней подряд</small></div><div><b>${save.coins}</b><small>монет</small></div></div><div id="pe"></div>`;profEdit(body);return}
   if(!LIVE){body.innerHTML='<p class="o-mt">Рейтинги заработают после подключения Firebase.</p>';return}
   body.innerHTML='<p class="o-mt">Загрузка...</p>';
-  try{let rows=[],note='';const me=u=>u.nick===PF.nick;
-   if(t==='world'){rows=Object.values(await J(U('/users',Q('pts','&limitToLast=50')))||{}).map(u=>[u,u.pts||0])}
-   if(t==='ctry'){rows=Object.values(await J(U('/users',Q('country',eq(PF.country))))||{}).map(u=>[u,u.pts||0]);note=CTRY[PF.country]}
-   if(t==='st'){rows=Object.values(await J(U('/users',Q('streak','&limitToLast=50')))||{}).map(u=>[u,liveStreak(u)])}
-   if(t==='lg'){rows=Object.values(await J(U('/users',Q('lg',eq(PF.lg))))||{}).map(u=>[u,u.wk||0]);const n=Math.max(0,30-rows.length);rows=rows.concat(botsFor(PF.lg,n).map(u=>[u,u.wk]));note='Недельная лига · '+rows.length+' игроков'}
+  try{let rows=[],note='';try{STAFF=await J(U('/staff'))||{}}catch(x){}const me=u=>u.nick===PF.nick;
+   if(t==='world'){rows=vals(await J(U('/users',Q('pts','&limitToLast=50')))||{}).map(u=>[u,u.pts||0])}
+   if(t==='ctry'){rows=vals(await J(U('/users',Q('country',eq(PF.country))))||{}).map(u=>[u,u.pts||0]);note=CTRY[PF.country]}
+   if(t==='st'){rows=vals(await J(U('/users',Q('streak','&limitToLast=50')))||{}).map(u=>[u,liveStreak(u)])}
+   if(t==='lg'){rows=vals(await J(U('/users',Q('lg',eq(PF.lg))))||{}).map(u=>[u,u.wk||0]);const n=Math.max(0,30-rows.length);rows=rows.concat(botsFor(PF.lg,n).map(u=>[u,u.wk]));note='Недельная лига · '+rows.length+' игроков'}
    rows.sort((a,b)=>b[1]-a[1]);rows=rows.slice(0,50);body.innerHTML=(note?`<p class="o-mt">${esc(note)}</p>`:'')+(rows.length?rows.map(([u,v],i)=>lbRow(i,u,v,me(u))).join(''):'<p class="o-mt">Пока никого нет</p>')}
   catch(e){body.innerHTML='<p class="o-mt">Не удалось загрузить: '+esc(e.message)+'</p>'}}
  o.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>load(b.dataset.t));$$('.x',o).onclick=()=>{o.remove();chip()};load(tab||'pf')}
-if(!PF)askProfile();else{chip();rollWeek().then(syncPF);pollGifts();setInterval(pollGifts,30000)}
+if(!PF)askProfile();else{chip();rollWeek().then(syncPF);startGifts();if(LIVE&&PF.uid!=='local'){setTimeout(()=>{if(PF&&LIVE)saveAll()},5000);if(!PF.pw)setTimeout(()=>top('Задай пароль: Профиль → Задать пароль. Иначе аккаунт пропадёт, если игра слетит.','#ff9b4a',12000),3500)}}
 
 /* ===== Смена ника и аватара ===== */
 async function changeNick(n){if(n.toLowerCase()!==PF.nick.toLowerCase()&&LIVE){const t=await pAuth(),r=await fetch(U('/nicks/'+n.toLowerCase(),'',t),{method:'PUT',body:JSON.stringify(myUid())});if(!r.ok)throw new Error('Этот ник уже занят');await fetch(U('/nicks/'+PF.nick.toLowerCase(),'',t),{method:'DELETE'})}
  PF.nick=n;savePF();syncPF()}
 function profEdit(body){const pe=$$('#pe',body),z=()=>$$('#pz',pe),reload=()=>{chip();const b=document.querySelector('#oPf [data-t=pf]');b&&b.click()};
- pe.innerHTML='<button class="o-b" id="cn">Сменить ник</button><button class="o-b" id="ca">Аватар</button><button class="o-b" id="cf">Рамка</button><div id="pz"></div>';
+ pe.className='o-pe';pe.innerHTML='<button class="o-b" id="cn">Сменить ник</button><button class="o-b" id="ca">Аватар</button><button class="o-b" id="cf">Рамка</button><button class="o-b" id="cq">Уведомления</button><button class="o-b" id="cw">Пароль</button><button class="o-b" id="co">Выйти</button><div id="pz" style="grid-column:1/-1"></div>';$$('#cq',pe).onclick=async()=>{try{const r=await Notification.requestPermission();toast(r==='granted'?'Уведомления включены':'Уведомления не разрешены')}catch(e){toast('Браузер не поддерживает уведомления')}};
+ $$('#cw',pe).onclick=()=>{
+  if(PF.pw){z().innerHTML='<p class="o-mt">Аккаунт защищён паролем. Чтобы войти с другого телефона: нажми «Выйти», и на стартовом экране выбери «Войти в аккаунт».</p>';return}
+  z().innerHTML='<p class="o-mt">Задай пароль, чтобы не потерять аккаунт, если игра слетит.</p><input id="np" type="password" class="o-in" placeholder="Пароль (от 6 символов)" autocomplete="new-password"><div class="o-mt" id="pe2"></div><button class="o-b" id="ps">Сохранить пароль</button>';
+  $$('#ps',pe).onclick=async()=>{const pw=$$('#np',pe).value,er=$$('#pe2',pe);if(pw.length<6){er.textContent='Минимум 6 символов';return}er.textContent='Сохраняю...';try{await setPassword(pw);toast('Пароль задан');reload()}catch(e){er.textContent=e.message}}};
+ $$('#co',pe).onclick=function(){const b=this;if(!PF.pw){toast('Сначала задай пароль, иначе аккаунт пропадёт');return}
+  if(!b.dataset.s){b.dataset.s=1;b.textContent='Точно выйти?';setTimeout(()=>{b.dataset.s='';b.textContent='Выйти'},4000);return}b.disabled=true;logout()};
  $$('#cn',pe).onclick=()=>{z().innerHTML='<input id="nn" class="o-in" maxlength="16" placeholder="Новый ник"><div class="o-mt" id="ne"></div><button class="o-b" id="ns">Сохранить</button>';
   $$('#ns',pe).onclick=async()=>{const n=$$('#nn',pe).value.trim(),er=$$('#ne',pe);if(!/^[A-Za-z0-9_А-Яа-яЁё]{3,16}$/.test(n)){er.textContent='3–16 символов: буквы, цифры, _';return}er.textContent='Проверяю...';try{await changeNick(n);reload()}catch(e){er.textContent=e.message}}};
- $$('#ca',pe).onclick=()=>{const all=Array.from({length:24},(_,i)=>i).concat(PF.avs||[]);z().innerHTML='<div class="o-ava" style="margin-top:12px">'+all.map((a,i)=>`<button type="button" data-i="${i}" class="${a===PF.av?'on':''}">${avSVG(a,56)}</button>`).join('')+'</div>';
+ $$('#ca',pe).onclick=()=>{const all=Array.from({length:PF.vip?27:24},(_,i)=>i).concat(PF.avs||[]);z().innerHTML='<div class="o-ava" style="margin-top:12px">'+all.map((a,i)=>`<button type="button" data-i="${i}" class="${a===PF.av?'on':''}">${avSVG(a,56)}</button>`).join('')+'</div>';
   z().querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{PF.av=all[+b.dataset.i];saveAll();syncPF();reload()})};
  $$('#cf',pe).onclick=()=>{const ids=[0].concat(PF.frs||[]);z().innerHTML='<p class="o-mt">Рамки выдаются за события</p><div class="o-ava">'+ids.map(id=>`<button type="button" data-f="${id}" class="${(PF.fr||0)===id?'on':''}">${avH(PF.av,48,id)}<small style="display:block;font-size:10px">${id?FR[id].n:'Без рамки'}</small></button>`).join('')+'</div>';
   z().querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{PF.fr=+b.dataset.f;saveAll();syncPF();reload()})}}
-const closeSheets=()=>document.querySelectorAll('#oPf,#oShop,#oEvS').forEach(e=>e.remove());
+const closeSheets=()=>document.querySelectorAll('#oPf,#oShop,#oEvS,#oPot').forEach(e=>e.remove());
 
 /* ===== Стили: анимации, навигация, события, магазин ===== */
 const st3=document.createElement('style');st3.textContent=`
@@ -1792,7 +2057,53 @@ body.o-nav #overlay{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
 .o-fly{position:fixed;left:50%;top:40%;width:150px;height:150px;margin:-75px 0 0 -75px;perspective:800px;z-index:5}.o-flip{position:relative;width:100%;height:100%;transform-style:preserve-3d}
 .o-face{position:absolute;inset:0;border-radius:16px;backface-visibility:hidden;-webkit-backface-visibility:hidden;display:flex;align-items:center;justify-content:center;border:2px solid rgba(255,255,255,.55);box-shadow:0 10px 30px #000a;text-align:center;font:800 18px system-ui}.o-bk{transform:rotateY(180deg)}
 .o-anim{text-align:center}.o-row2{display:flex;align-items:center;gap:10px;background:#120c2c;border-radius:14px;padding:10px 12px;margin-bottom:8px}.o-row2 span{flex:1;text-align:left}.o-row2 em{font-style:normal;color:#ffd166;font-weight:800}.o-row2 .o-b{margin:0}
-.o-fl{display:inline-block;width:18px;height:18px;border-radius:50%;vertical-align:-4px;margin-right:6px}`;document.head.appendChild(st3);
+.o-fl{display:inline-block;width:18px;height:18px;border-radius:50%;vertical-align:-4px;margin-right:6px}`;st3.textContent+=`
+#oCd{position:fixed;left:50%;transform:translateX(-50%);top:calc(64px + env(safe-area-inset-top,0px));z-index:310;display:none;padding:7px 14px;border-radius:14px;background:rgba(20,12,50,.92);border:1px solid #ff9b4a;color:#fff;font:700 13px system-ui;max-width:92vw;text-align:center}
+#oCd.hot{border-color:#ff3b4a;color:#ff7a86;animation:o-hot .5s infinite alternate}@keyframes o-hot{to{background:rgba(120,10,30,.95);box-shadow:0 0 18px #ff3b4a}}
+.o-own{background:#ffc857!important}.o-adm{background:#b07cff!important;color:#fff!important}
+#oWorld{display:flex;align-items:center;gap:6px;margin:8px 0;padding:8px;border-radius:14px;background:rgba(109,69,255,.16)}#oWorld>button{width:38px;height:44px;border:0;border-radius:10px;background:#2a2060;color:#fff;font-size:22px}
+#oWorld .wb{flex:1;display:flex;align-items:center;gap:10px;min-width:0}#oWorld .wp{width:38px;height:38px;border-radius:50%;flex:none;box-shadow:0 0 12px rgba(255,255,255,.2)}#oWorld small{display:block;font-size:11px;opacity:.75}
+.o-pe{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}.o-pe .o-b{margin:0}
+#libDiff{grid-template-columns:repeat(4,1fr)}#libDiff button{font-size:11px}
+#oGar{position:fixed;left:0;right:0;top:env(safe-area-inset-top,0px);height:26px;z-index:34;pointer-events:none;background:radial-gradient(circle at 12px 14px,#ff4d5e 5px,transparent 6px) 0 0/48px 26px,radial-gradient(circle at 24px 18px,#ffd166 5px,transparent 6px) 0 0/48px 26px,radial-gradient(circle at 36px 14px,#4ade80 5px,transparent 6px) 0 0/48px 26px,radial-gradient(circle at 48px 18px,#4aa8ff 5px,transparent 6px) 0 0/48px 26px;animation:o-twk 1.6s infinite alternate;filter:drop-shadow(0 2px 4px #0008)}@keyframes o-twk{from{opacity:.7}to{opacity:1}}
+#oPotBtn{position:fixed;left:10px;top:56%;z-index:300;width:70px;padding:6px 2px 4px;border-radius:16px;border:2px solid #b07cff;background:#1a1040;color:#fff;font:700 10px system-ui;box-shadow:0 6px 20px #0009;animation:o-pulse 2.4s infinite;display:flex;flex-direction:column;align-items:center}
+.o-cald{position:relative;width:220px;height:180px;margin:10px auto;transition:transform .4s}.o-cald svg{width:100%;height:100%}
+@keyframes o-bub{0%{transform:translateY(0) scale(.6);opacity:0}30%{opacity:.9}100%{transform:translateY(-70px) scale(1);opacity:0}}.o-bub{position:absolute;top:60px;width:12px;height:12px;border-radius:50%;background:rgba(255,255,255,.7);animation:o-bub 2s infinite}
+.o-bts{display:flex;gap:10px;justify-content:center;margin:16px 0}.o-bt{width:52px;height:64px;border-radius:12px 12px 22px 22px;border:3px solid rgba(255,255,255,.6);position:relative;transition:transform .15s,box-shadow .15s}.o-bt.fl{transform:scale(1.2);box-shadow:0 0 24px currentColor}.o-bt::before{content:"";position:absolute;left:12px;top:-11px;width:20px;height:10px;border-radius:4px;background:#d9cbb0}
+.o-dots{display:flex;gap:8px;justify-content:center;min-height:22px;margin:8px}.o-dots i{width:18px;height:18px;border-radius:50%;background:#2a2060;display:block;transition:background .2s}
+.o-ava img,.o-fr img,#oAv img{aspect-ratio:1/1;object-fit:cover}`;document.head.appendChild(st3);
+const st4=document.createElement('style');st4.textContent=`
+#oReg input{user-select:text;-webkit-user-select:text}#oReg label{display:block}
+#oReg .o-note{color:#a99fd6;margin:0 0 14px;line-height:1.45}
+#oReg .lk{width:100%;padding:13px;margin-top:12px;border-radius:12px;border:1px solid #6d45ff;background:transparent;color:#cdbfff;font:600 15px system-ui}
+#oReg .go:disabled{opacity:.6}
+#oReg .o-eye{display:flex;gap:8px;align-items:center;margin:-4px 0 12px;font-size:14px;color:#cdbfff}
+#oReg .o-eye input{width:auto;margin:0;padding:0}`;document.head.appendChild(st4);
+const st5=document.createElement('style');st5.textContent=`
+.pt-body{display:flex;flex-direction:column;text-align:center}
+.pt-top{display:flex;align-items:center;gap:10px;margin-top:6px}
+.pt-top .o-cald{width:150px;height:124px;margin:0;flex:none}
+.o-cald.win{animation:o-pop .6s}
+.pt-next{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px;text-align:left;padding:12px;border-radius:16px;border:2px solid #b07cff;background:rgba(26,16,64,.85);color:#fff;font:inherit}
+.pt-next small{color:#a99fd6;font-size:11px;text-transform:uppercase;letter-spacing:.06em}.pt-next b{font-size:15px;line-height:1.25}.pt-next i{font-style:normal;color:#7ad0ff;font-size:12px;font-weight:700}
+.pt-low{margin-top:auto;padding-top:14px}
+.pt-shelf{position:relative;display:flex;justify-content:center;gap:10px;padding:10px 8px 20px}
+.pt-shelf::after{content:"";position:absolute;left:2px;right:2px;bottom:6px;height:13px;border-radius:6px;background:linear-gradient(#b27c42,#6b4423);box-shadow:0 4px 10px #0008}
+.pt-slot{position:relative;z-index:1;width:62px;height:78px;border-radius:14px;border:2px dashed rgba(255,255,255,.25);background:rgba(255,255,255,.05);display:grid;place-items:center;padding:0;color:#fff}
+.pt-slot.has{border-style:solid;border-color:rgba(255,255,255,.35)}.pt-slot.ok{border-color:#7dffb0;box-shadow:0 0 16px rgba(125,255,176,.65);background:rgba(125,255,176,.12)}
+.pt-slot:disabled{opacity:1}
+.pt-slot em{position:absolute;right:-6px;top:-8px;width:22px;height:22px;border-radius:50%;background:#7dffb0;color:#0a2a18;font-style:normal;font-weight:800;display:grid;place-items:center;font-size:13px}
+.pt-tray{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:12px;min-height:92px;padding:12px 8px;margin-top:6px;border-radius:18px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1)}
+.pt-tb{border:0;background:none;padding:6px 4px 2px}.pt-tb:disabled{opacity:.5}.pt-tb:active .pt-bt{transform:scale(.92)}
+.pt-bt{display:block;position:relative;width:44px;height:56px;border-radius:9px 9px 20px 20px;border:3px solid rgba(255,255,255,.65);background:linear-gradient(160deg,var(--c),rgba(0,0,0,.65));filter:drop-shadow(0 0 6px var(--c));transition:transform .12s}
+.pt-bt::before{content:"";position:absolute;left:10px;top:-12px;width:16px;height:9px;border-radius:4px;background:#d9cbb0}
+.pt-bt::after{content:"";position:absolute;left:5px;top:8px;width:6px;height:22px;border-radius:4px;background:rgba(255,255,255,.35)}
+.pt-bt i{display:grid;place-items:center;height:100%;font-style:normal;font-size:18px;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.6)}
+.pt-sh{position:fixed;width:10px;height:13px;z-index:600;pointer-events:none;clip-path:polygon(50% 0,100% 100%,0 80%)}
+.pt-modal{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;background:#070418;text-align:left;padding-top:env(safe-area-inset-top,0px)}
+.o-row2.cur{outline:2px solid #b07cff}`;document.head.appendChild(st5);
+
+
 
 /* ===== Звуки ===== */
 let ac=null;addEventListener('pointerdown',()=>{if(!ac){try{ac=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(ac&&ac.state==='suspended')ac.resume()},{capture:true});
@@ -1800,6 +2111,7 @@ function tn(f,t,d,ty,v,f2){if(!ac||(typeof muted!=='undefined'&&muted))return;co
  gn.gain.setValueAtTime(0,T);gn.gain.linearRampToValueAtTime(v||.15,T+.01);gn.gain.exponentialRampToValueAtTime(.0001,T+d);o.connect(gn);gn.connect(ac.destination);o.start(T);o.stop(T+d+.05)}
 const sfx={ding:()=>{tn(880,0,.5,'sine',.18);tn(1320,.09,.6,'sine',.14);tn(1760,.18,.7,'triangle',.08)},flip:()=>tn(300,0,.4,'triangle',.12,900),drop:()=>{tn(180,0,.25,'sine',.3,60);tn(90,0,.2,'square',.07,40)},dup:()=>{tn(400,0,.2,'sine',.14,300);tn(300,.12,.25,'sine',.12,220)},fan:()=>[523,659,784,1047,1319].forEach((f,i)=>tn(f,i*.12,.7,'triangle',.16))};
 const sl=ms=>new Promise(r=>setTimeout(r,ms));
+sfx.crash=()=>{for(let i=0;i<9;i++)tn(2200+Math.random()*3500,i*.015,.09,'square',.04);tn(160,0,.25,'sawtooth',.08,60)};
 
 /* ===== Очки как монеты: награда на экране + полёт звёзд в кошелёк ===== */
 let pendingPts=0,shownPts=PF?PF.pts:0;
@@ -1816,31 +2128,24 @@ const _fc=flyCoins;flyCoins=function(){return Promise.all([_fc(),flyPts()]).then
 
 /* ===== Нижнее меню и аватар в углу ===== */
 const IC={main:'<path d="M8 5v14l11-7z"/>',hangar:'<path d="M12 2l5 14-5-2.5L7 16z"/><path d="M4 19h16v2H4z"/>',rating:'<path d="M3 21V11h5v10zm7 0V3h5v18zm7 0v-7h4v7z"/>',shop:'<path fill-rule="evenodd" d="M12 2a10 10 0 100 20 10 10 0 000-20zm0 4l1.900 4 4.400.600-3.200 3 .800 4.400L12 15.800 8.100 18l.8-4.400-3.200-3 4.400-.600z"/>'};
-const nav=document.createElement('nav');nav.id='oNav';nav.innerHTML=[['main','Уровни'],['hangar','Ангар'],['rating','Рейтинг'],['shop','Магазин']].map(([k,t])=>`<button type="button" data-n="${k}"><svg viewBox="0 0 24 24">${IC[k]}</svg>${t}</button>`).join('');document.body.appendChild(nav);
+const nav=document.createElement('nav');nav.id='oNav';nav.innerHTML=[['main','Уровни'],['rating','Рейтинг'],['shop','Магазин']].map(([k,t])=>`<button type="button" data-n="${k}"><svg viewBox="0 0 24 24">${IC[k]}</svg>${t}</button>`).join('');document.body.appendChild(nav);
 const avb=document.createElement('button');avb.id='oAv';avb.type='button';document.body.appendChild(avb);avb.onclick=()=>PF&&openPF('pf');
 nav.onclick=e=>{const b=e.target.closest('[data-n]');if(!b||!PF)return;const k=b.dataset.n;closeSheets();
  if(k==='main'){if($('scrMain').hidden)goHome()}else if(k==='hangar'){if($('scrShop').hidden)$('goShop').click()}else if(k==='rating')openPF('lg');else openShop()};
 chip();
-setInterval(()=>{const sh=!!document.querySelector('#oPf,#oShop,#oEvS'),scr=!$('scrMain').hidden||!$('scrLib').hidden||!$('scrShop').hidden,
+setInterval(()=>{const sh=!!document.querySelector('#oPf,#oEvS,#oPot'),scr=!$('scrMain').hidden||!$('scrLib').hidden||!$('scrShop').hidden,
   vis=!!PF&&state==='menu'&&!$('overlay').hidden&&$('card').hidden&&(scr||sh)&&!document.querySelector('#oAdm,#oReg,.o-anim');
  nav.style.display=vis?'flex':'none';document.body.classList.toggle('o-nav',vis);
  avb.style.display=vis&&!sh&&!$('scrMain').hidden?'':'none';chip();
- const cur=document.querySelector('#oShop')?'shop':document.querySelector('#oPf')?'rating':!$('scrShop').hidden?'hangar':'main';nav.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.n===cur));
+ const cur=document.querySelector('#oShop')?'shop':document.querySelector('#oPf')?'rating':!$('scrShop').hidden?'shop':'main';nav.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.n===cur));
  wp.style.display=PF&&!$('wallet').hidden?'':'none';if(!pendingPts&&PF)shownPts=PF.pts;$('oWPv').textContent=shownPts},250);
 
 /* ===== Магазин: усилители и цвет выхлопа ===== */
 const BOOST=[['shield','Щит на забег','Защищает от первого удара',300],['magnet','Магнит','Притягивает басы 20 секунд',250],['life','Доп. жизнь','+1 жизнь в забеге',600],['x2','Монеты ×2','Двойные монеты на 90 секунд',400]];
 const FLAMES=[['#3ee6ff','Лазурный'],['#7dffb0','Изумрудный'],['#ff5ac8','Розовый'],['#ffffff','Белый'],['#ff5470','Алый'],['#b07cff','Фиолетовый']],FLAME_COST=800;
 window.O_FLAME=PF&&PF.flame||'';
-function openShop(){closeSheets();const o=document.createElement('div');o.id='oShop';o.className='o-sheet';const inv=()=>PF.inv=PF.inv||{};
- const draw=()=>{o.innerHTML=`<div class="o-bar"><b style="padding:9px">Магазин</b><span class="o-pr" style="margin-left:auto;padding:9px">Монет: ${save.coins}</span></div><div class="o-body"><div class="o-h"><span>Усилители на забег</span></div>
-  ${BOOST.map(([k,t,d,c])=>`<div class="o-row2"><span><b>${t}</b><br><small>${d} · в запасе: ${inv()[k]||0}</small></span><button class="o-b" data-b="${k}">${c}</button></div>`).join('')}
-  <div class="o-h"><span>Цвет выхлопа корабля</span></div><div class="o-row2"><span><i class="o-fl" style="background:#ffb066"></i>Стандартный</span><button class="o-b" data-f="">${!PF.flame?'Выбран':'Выбрать'}</button></div>
-  ${FLAMES.map(([c,n])=>{const own=(PF.flames||[]).includes(c);return `<div class="o-row2"><span><i class="o-fl" style="background:${c};box-shadow:0 0 10px ${c}"></i>${n}</span><button class="o-b" data-f="${c}">${own?(PF.flame===c?'Выбран':'Выбрать'):FLAME_COST}</button></div>`}).join('')}</div>`;
-  o.querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>{const it=BOOST.find(x=>x[0]===b.dataset.b);if(save.coins<it[3]){toast('Не хватает монет');return}save.coins-=it[3];persist();showCoins();inv()[it[0]]=(inv()[it[0]]||0)+1;saveAll();sfx.ding();draw()});
-  o.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{const c=b.dataset.f;if(c&&!(PF.flames||[]).includes(c)){if(save.coins<FLAME_COST){toast('Не хватает монет');return}save.coins-=FLAME_COST;persist();showCoins();PF.flames=(PF.flames||[]).concat(c)}PF.flame=c;window.O_FLAME=c;saveAll();sfx.ding();draw()})};
- draw();document.body.appendChild(o)}
-let applied=false;setInterval(()=>{if(!PF)return;if(state==='play'){if(!applied){applied=true;pendingPts=0;shownPts=PF.pts;const v=PF.inv||{};let used=false;
+function openShop(){closeSheets();if($('scrShop').hidden)$('goShop').click();else renderShop()}
+let applied=false;setInterval(()=>{if(!PF)return;if(state==='play'){if(!applied){applied=true;pendingPts=0;shownPts=PF.pts;const v=PF.inv||{};let used=false;if(PF.vip&&PF.vsd!==dayKey()){PF.vsd=dayKey();shield+=1;used=true}
   if(v.shield>0){shield+=1;v.shield--;used=true}if(v.magnet>0){magnetEnd=now()+20000;v.magnet--;used=true}if(v.life>0){maxLives++;lives++;hearts();v.life--;used=true}if(v.x2>0){boostMult=2;boostMultEnd=now()+90000;v.x2--;used=true}
   if(used){PF.inv=v;saveAll();top('Усилители включены','#7dffb0',2500)}}}else if(state==='menu'||state==='over'||state==='won')applied=false},200);
 
@@ -1852,10 +2157,17 @@ let EV=null;
 async function loadEv(){if(!LIVE)return;const k=dayKey().slice(0,7);let c=null;try{c=JSON.parse(LS('o_evc'))}catch(e){}if(c&&(c.m!==k||!c.pz))c=null;
  try{const v=await J(U('/events/'+k+'/v'));if(!v){EV=null;return}if(c&&c.v===v){EV=c;return}const e=await J(U('/events/'+k));if(e&&e.pz&&e.pz.length>=NP){e.m=k;EV=e;try{LS('o_evc',JSON.stringify(e))}catch(x){}}else EV=null}catch(e){EV=c}}
 function prog(){let P=null;try{P=JSON.parse(LS('o_ev'))}catch(e){}if(!P||!EV||P.m!==EV.m)P={m:EV?EV.m:'',have:[],dups:0,day:'',done:[],cl:[],g:false,t:0};P.have=P.have||[];P.done=P.done||[];P.cl=P.cl||[];if(P.day!==dayKey()){P.day=dayKey();P.done=[]}return P}
-async function pushProg(){if(!LIVE||!PF||PF.uid==='local')return;try{const t=await pAuth();let ev=null;try{ev=JSON.parse(LS('o_ev'))}catch(e){}await fetch(U('/evprog/'+PF.uid,'',t),{method:'PUT',body:JSON.stringify({ev:ev,avs:PF.avs||[],frs:PF.frs||[],inv:PF.inv||{},fl:PF.flames||[],flame:PF.flame||'',t:PF.t||now()})})}catch(e){}}
+async function pushProg(){if(!LIVE||!PF||PF.uid==='local')return;try{const t=await pAuth();let ev=null;try{ev=JSON.parse(LS('o_ev'))}catch(e){}await fetch(U('/evprog/'+PF.uid,'',t),{method:'PUT',body:JSON.stringify({ev:ev,avs:PF.avs||[],frs:PF.frs||[],inv:PF.inv||{},fl:PF.flames||[],flame:PF.flame||'',pt:(()=>{try{return JSON.parse(LS('o_pt'))}catch(e){return null}})(),ww:PF.ww||{},world:PF.world||0,vip:PF.vip||0,
+  sv:{coins:save.coins,up:save.up||{},skin:save.skin,skins:save.skins,best:save.best||{},diff:save.diff},t:PF.t||now()})})}catch(e){}}
 function saveAll(){PF.t=now();savePF();pushProg()}
 const saveP=P=>{LS('o_ev',JSON.stringify(P));saveAll()};
-async function pullProg(){if(!LIVE||!PF||PF.uid==='local')return;try{const t=await pAuth(),s=await J(U('/evprog/'+PF.uid,'',t));if(s&&s.t>(PF.t||0)){if(s.ev)LS('o_ev',JSON.stringify(s.ev));PF.avs=s.avs||[];PF.frs=s.frs||[];PF.inv=s.inv||{};PF.flames=s.fl||[];PF.flame=s.flame||'';PF.t=s.t;savePF();window.O_FLAME=PF.flame;chip()}}catch(e){}}
+function applyProg(s){
+ if(s.ev)LS('o_ev',JSON.stringify(s.ev));
+ PF.avs=s.avs||[];PF.frs=s.frs||[];PF.inv=s.inv||{};PF.flames=s.fl||[];PF.flame=s.flame||'';if(s.pt)LS('o_pt',JSON.stringify(s.pt));
+ PF.ww=s.ww||PF.ww||{};PF.world=s.world||0;if(s.vip)PF.vip=1;
+ if(s.sv){const v=s.sv;Object.assign(save,{coins:+v.coins||0,up:v.up||{},skin:v.skin||'base',skins:Array.isArray(v.skins)&&v.skins.length?v.skins:['base'],best:v.best||{},diff:v.diff==null?save.diff:+v.diff});persist();showCoins()}
+ window.O_FLAME=PF.flame}
+async function pullProg(){if(!LIVE||!PF||PF.uid==='local')return;try{const t=await pAuth(),s=await J(U('/evprog/'+PF.uid,'',t));if(s&&!s.error&&s.t>(PF.t||0)){applyProg(s);PF.t=s.t;savePF();chip();applyWorld()}}catch(e){}}
 function fillCell(c,i){const k=i/9|0,j=i%9;c.style.backgroundImage=`url(${EV.pz[k].img})`;c.style.backgroundSize='300% 300%';c.style.backgroundPosition=(j%3)*50+'% '+Math.floor(j/3)*50+'%'}
 const SHIP='<svg viewBox="0 0 40 40" width="32" height="32"><path d="M20 4l10 26-10-5-10 5z" fill="#fff"/><path d="M20 12l3.500 10-3.500-2-3.500 2z" fill="#8a5cff"/></svg>';
 function roll(P){const h=P.have;if(h.length>=NF)return[];const out=[],pd=h.length?Math.min(.55,.03+.5*Math.pow(h.length/NF,1.6)):0;
@@ -1863,12 +2175,12 @@ function roll(P){const h=P.have;if(h.length>=NF)return[];const out=[],pd=h.lengt
  if(Math.random()<pd){P.dups=(P.dups||0)+1;out.push({dup:true,n:P.dups});if(P.dups>=5){P.dups-=5;give(true)}}else give(false);return out}
 function grant(P){const R=[];PF.avs=PF.avs||[];PF.frs=PF.frs||[];
  for(let k=0;k<NP;k++){if(!P.cl.includes(k)&&P.have.filter(i=>(i/9|0)===k).length===9){P.cl.push(k);const z=EV.pz[k],fr={1:1,3:2,5:3}[k]||0;if(z.av&&!PF.avs.includes(z.av))PF.avs.push(z.av);if(fr&&!PF.frs.includes(fr))PF.frs.push(fr);R.push({av:z.av,name:z.n,fr})}}
- if(!P.g&&P.have.length>=NF){P.g=true;const g2=EV.gp||{};if(g2.av&&!PF.avs.includes(g2.av))PF.avs.push(g2.av);if(!PF.frs.includes(4))PF.frs.push(4);_add(GRAND_COINS);R.push({av:g2.av,name:g2.n||'Главный приз',fr:4,coins:GRAND_COINS,grand:true})}return R}
+ if(!P.g&&P.have.length>=NF){P.g=true;const g2=EV.gp||{};if(g2.av&&!PF.avs.includes(g2.av))PF.avs.push(g2.av);if(!PF.frs.includes(4))PF.frs.push(4);addDirect(GRAND_COINS);PF.vip=1;if(!PF.frs.includes(5))PF.frs.push(5);R.push({av:g2.av,name:g2.n||'Главный приз',fr:4,coins:GRAND_COINS,grand:true})}return R}
 function evCheck(win,b,p,flaw){if(!EV||now()>EV.end)return;const P=prog(),items=[];
  todayTasks().forEach(ti=>{if(P.done.includes(ti))return;const t=POOL[ti],ok=t.type==='level'?win:t.type==='score'?p>=t.n:t.type==='basses'?b>=t.n:(win&&flaw);if(ok){P.done.push(ti);roll(P).forEach(x=>items.push({...x,tx:t.t}))}});
  if(items.length){const R=grant(P);saveP(P);setTimeout(()=>evAnim(P,items,R),2800)}}
 function showRew(o,r){return new Promise(res=>{sfx.fan();const f=$$('.fin',o);f.innerHTML='<div style="margin:14px"></div><div class="rt" style="font:700 18px system-ui;padding:0 16px"></div><div class="rb"></div>';
- $$('div',f).innerHTML=avH(r.av,120,r.fr||0);$$('.rt',f).textContent=(r.grand?'Главный приз! ':'Пазл собран! ')+'Аватар «'+r.name+'»'+(r.coins?' и '+r.coins+' монет':'')+(r.fr?' + рамка «'+FR[r.fr].n+'»':'');
+ $$('div',f).innerHTML=avH(r.av,120,r.fr||0);$$('.rt',f).textContent=(r.grand?'Главный приз! ':'Пазл собран! ')+'Аватар «'+r.name+'»'+(r.coins?' и '+r.coins+' монет + статус VIP':'')+(r.fr?' + рамка «'+FR[r.fr].n+'»':'');
  const rb=$$('.rb',f);rb.innerHTML='<button class="o-b">Надеть</button><button class="o-b" style="background:#2a2060">Позже</button>';
  rb.children[0].onclick=()=>{PF.av=r.av;if(r.fr)PF.fr=r.fr;saveAll();syncPF();chip();f.innerHTML='';res()};rb.children[1].onclick=()=>{f.innerHTML='';res()}})}
 async function evAnim(P,items,R){const o=document.createElement('div');o.className='o-anim o-sheet';o.style.cssText='z-index:350;align-items:center;background:radial-gradient(circle at 50% 0%,'+EV.c1+',#05030f 72%)';
@@ -1911,147 +2223,144 @@ function openEv(){if(!EV)return;closeSheets();const P=prog(),days=Math.max(0,Mat
 const evb=document.createElement('button');evb.id='oEv';evb.type='button';evb.style.display='none';document.body.appendChild(evb);evb.onclick=openEv;
 setInterval(()=>{const show=!!EV&&now()<=EV.end&&state==='menu'&&!$('overlay').hidden&&!$('scrMain').hidden&&!document.querySelector('#oPf,#oEvS,#oShop,#oAdm,#oReg,.o-anim');evb.style.display=show?'':'none';
  if(show){if(evb.dataset.v!==String(EV.v)){evb.dataset.v=EV.v;evb.style.backgroundImage=`url(${EV.pz[0].img})`}evb.innerHTML='<span>'+Math.max(0,Math.ceil((EV.end-now())/864e5))+' дн.</span>'}},500);
-/* ===== Роли: владелец и админы ===== */
-let ADM={owner:null,list:{}},ROLES={};
-async function loadRoles(){try{const a=await J(U('/admins'));ADM={owner:a&&a.owner||null,list:a&&a.list||{}};ROLES={};if(ADM.owner&&ADM.owner.nick)ROLES[ADM.owner.nick.toLowerCase()]='Владелец';for(const n of Object.values(ADM.list))if(!ROLES[String(n).toLowerCase()])ROLES[String(n).toLowerCase()]='Админ'}catch(e){}}
-const roleOf=n=>ROLES[String(n||'').toLowerCase()]||'';
-const roleTag=n=>{const r=roleOf(n);return r?` <i class="o-role${r==='Владелец'?' own':''}">${r}</i>`:''};
-const isStaff=()=>!!PF&&(pass||(ADM.owner&&ADM.owner.uid===PF.uid)||!!ADM.list[PF.uid]);
-loadRoles();setInterval(loadRoles,120000);
-
-/* ===== Админ-панель: 5 тапов по логотипу ===== */
-async function atok(){if(pass){if(!token)await login(pass);return token}return pAuth()}
-async function W(path,v,method){const t=await atok(),r=await fetch(U(path,'',t),{method:method||'PUT',body:v===undefined?undefined:JSON.stringify(v)});if(!r.ok)throw new Error('Запись отклонена: проверь правила Firebase (README-ADMIN.txt)');return r.json().catch(()=>null)}
-let taps=0,tt;const logo=$$('.logo');
-if(logo)logo.addEventListener('click',()=>{clearTimeout(tt);if(++taps>=5){taps=0;openAdmin()}tt=setTimeout(()=>taps=0,1500)});
-function openAdmin(){if($$('#oAdm'))return;const p=document.createElement('div');p.id='oAdm';document.body.appendChild(p);const close=()=>p.remove();
- if(!LIVE){p.innerHTML='<h2>Админ-панель</h2><p>Firebase не подключён.</p><button class="s" id="x">Закрыть</button>';$$('#x',p).onclick=close;return}
- if(PF&&PF.uid!=='local'&&(ADM.list[PF.uid]||(ADM.owner&&ADM.owner.uid===PF.uid&&0))){p.innerHTML='';panel(p);return}
- p.innerHTML='<h2>Вход админа</h2><p style="color:#a99fd6">Владелец входит паролем. Админы, добавленные владельцем, попадают сюда без пароля.</p><input id="pw" type="password" placeholder="Пароль владельца"><button id="go">Войти</button><button class="s" id="x">Закрыть</button><div id="er" style="color:#ff7a9c"></div>';
- $$('#x',p).onclick=close;$$('#go',p).onclick=async()=>{try{await login($$('#pw',p).value);if(PF&&PF.uid!=='local'){await W('/admins/owner',{nick:PF.nick,uid:PF.uid});await loadRoles()}p.innerHTML='';panel(p)}catch(e){$$('#er',p).textContent=e.message}}}
-const me=()=>({nick:PF?PF.nick:'Админ',role:pass?'Владелец':'Админ',av:PF?PF.av:0,fr:PF?PF.fr||0:0});
-const fmtDT=ms=>{const d=new Date(ms-new Date(ms).getTimezoneOffset()*60000);return d.toISOString().slice(0,16)};
-const NOTICE_TPL=[['Админ-абьюз скоро','Админ-абьюз начнётся через 5 минут!','Заходи в Орбиту: монеты ×3 и особое небо.'],['Обновление','Скоро обновление игры','Через минуту игра перезагрузится у всех.'],['Новое событие','Новое событие в Орбите!','Заходи собирать награды.'],['Розыгрыш','Скоро розыгрыш!','Заходи в игру, чтобы участвовать.'],['Награда ждёт','Корабль заждался','Заходи за ежедневными наградами.']];
-function panel(p){
- const send=async(path,v,ok)=>{try{await W(path,v);toast(ok)}catch(e){toast('Ошибка: '+e.message)}},id=()=>now().toString(36)+Math.floor(Math.random()*1e3).toString(36),$p=s=>$$(s,p);
- p.insertAdjacentHTML('beforeend',`<h2>Админ-панель · ${pass?'владелец':'админ'}</h2><p style="color:#a99fd6;margin:0 0 8px">Сообщения идут от твоего игрового аккаунта: ${esc(PF?PF.nick:'')}</p>
- <h3>Сообщение и уведомление всем</h3><select id="nt"><option value="">Шаблон текста…</option>${NOTICE_TPL.map((t,i)=>`<option value="${i}">${t[0]}</option>`).join('')}</select>
- <input id="nti" maxlength="60" placeholder="Заголовок уведомления"><textarea id="mt" rows="2" maxlength="140" placeholder="Текст (до 140 символов)"></textarea>
- <button id="ms">Показать в игре</button><button id="mn">Отправить уведомление</button><button class="s" id="mb">И то и другое</button>
- <h3>Перезагрузить игру у всех</h3><p style="margin:0 0 8px;color:#a99fd6">У всех, кто в меню, страница обновится сразу. Тем, кто в полёте, после забега.</p><button class="d" id="rl">Перезагрузить у всех</button>
- <h3>Бусты всем игрокам</h3><button data-b="coins:2">Монеты ×2</button><button data-b="coins:5">Монеты ×5</button><button data-b="life:1">+1 жизнь</button><button data-b="shield:1">Щит</button><button data-b="magnet:1">Магнит</button>
- <select id="bd"><option value="1">на 1 минуту</option><option value="5" selected>на 5 минут</option><option value="15">на 15 минут</option><option value="60">на 1 час</option></select>
- <h3>Админ-абьюз</h3><select id="as">${Object.entries(SKIES).map(([k,v])=>`<option value="${k}">${v.n} · ×${v.mult}</option>`).join('')}</select>
- <select id="ad"><option value="1">1 минута</option><option value="5" selected>5 минут</option><option value="15">15 минут</option><option value="30">30 минут</option><option value="60">1 час</option></select>
- <button id="as1">Запустить сейчас</button><button class="d" id="as0">Остановить / отменить</button>
- <input id="at" type="datetime-local"><button id="as2">Запланировать на это время</button><p id="asi" style="color:#a99fd6;margin:0"></p>
- <h3>Опросы и розыгрыши</h3><input id="pq" maxlength="140" placeholder="Вопрос или условие"><div id="po"></div><button class="s" id="pa">+ Вариант ответа</button><button id="pp">Опубликовать</button><div id="pl"></div>
- <h3>Случайный выбор</h3><select id="rs"></select><select id="ro" hidden></select><input id="rc" type="number" placeholder="Монеты победителю (необязательно)"><button id="rg">Выбрать игрока</button><div id="rr" style="margin:6px 0"></div>
- <textarea id="rt" rows="3" placeholder="Свой список: по варианту на строке"></textarea><button id="rl2">Выбрать из списка</button><button id="rab">Случайный админ-абьюз</button><div id="rr2" style="margin:6px 0"></div>
- <h3>Выдать конкретному игроку</h3><input id="gn" placeholder="Ник игрока"><input id="gc" type="number" placeholder="Монеты"><input id="gp" type="number" placeholder="Очки"><label style="display:block;margin-bottom:8px"><input id="gvip" type="checkbox" style="width:auto"> Статус VIP</label><button id="gv">Выдать</button>
- ${pass?`<h3>Админы</h3><input id="an" placeholder="Ник игрока"><button id="aadd">Добавить админом</button><div id="alist"></div>`:''}
- <h3>Событие месяца: 6 пазлов + главный приз</h3><input id="em" type="month"><input id="et" maxlength="40" placeholder="Название события"><input id="es" maxlength="80" placeholder="Подзаголовок">
- <div style="display:flex;gap:8px;margin-bottom:8px"><input id="e1" type="color" value="#6d45ff" style="height:44px"><input id="e2" type="color" value="#14b8a6" style="height:44px"></div>
- ${[0,1,2,3,4,5].map(i=>`<div style="margin-bottom:10px"><input class="pn" maxlength="24" placeholder="Пазл ${i+1}: название (и аватара)"><input class="pf" type="file" accept="image/*"></div>`).join('')}
- <input id="gn2" maxlength="24" placeholder="Главный приз: название 7-го аватара (даёт VIP)"><input id="gf" type="file" accept="image/*">
- <button id="ev1">Опубликовать событие</button><button class="s" id="evl">Список событий</button><div id="evo"></div>
- <h3>Сервис</h3><button class="d" id="cl">Очистить сообщение</button><button class="s" id="x">Закрыть</button>`);
- const mins=()=>+$p('#bd').value*60000;
- /* уведомления и сообщения */
- $p('#nt').onchange=e=>{const t=NOTICE_TPL[e.target.value];if(t){$p('#nti').value=t[1];$p('#mt').value=t[2]}};
- const mkMsg=()=>{const t=$p('#mt').value.trim();if(!t)throw new Error('впиши текст');return{id:id(),text:t,ts:now(),...me()}};
- const mkNote=()=>{const b=$p('#mt').value.trim(),t=$p('#nti').value.trim()||'Орбита';if(!b&&!$p('#nti').value.trim())throw new Error('впиши текст');return{id:id(),title:t,body:b,ts:now()}};
- $p('#ms').onclick=()=>{try{send('/live/msg',mkMsg(),'Отправлено')}catch(e){toast('Ошибка: '+e.message)}};
- $p('#mn').onclick=()=>{try{send('/live/notice',mkNote(),'Уведомление отправлено')}catch(e){toast('Ошибка: '+e.message)}};
- $p('#mb').onclick=()=>{try{const m=mkMsg(),n=mkNote();send('/live/msg',m,'Отправлено');send('/live/notice',n,'Уведомление отправлено')}catch(e){toast('Ошибка: '+e.message)}};
- $p('#rl').onclick=()=>{if(confirm('Перезагрузить игру у всех игроков?'))send('/live/reload',{id:id(),ts:now()},'Перезагрузка запущена')};
- $p('#cl').onclick=()=>send('/live/msg',null,'Сообщение убрано');$p('#x').onclick=()=>p.remove();
- p.querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>{const[ty,v]=b.dataset.b.split(':');send('/live/boost',{id:id(),type:ty,val:+v,until:now()+mins()},'Буст запущен')});
- /* абьюз */
- $p('#at').value=fmtDT(now()+3600000);
- $p('#as1').onclick=()=>send('/live/abuse',{id:id(),sky:$p('#as').value,at:0,until:now()+$p('#ad').value*60000},'Абьюз запущен');
- $p('#as2').onclick=()=>{const at=new Date($p('#at').value).getTime();if(!at||at<now()+5000)return toast('Выбери время в будущем');send('/live/abuse',{id:id(),sky:$p('#as').value,at,until:at+$p('#ad').value*60000},'Запланировано на '+new Date(at).toLocaleString('ru-RU'))};
- $p('#as0').onclick=async()=>{try{await W('/live/abuse',null);endAbuse();sched=null;toast('Остановлено')}catch(e){toast('Ошибка: '+e.message)}};
- J(db('/abuse')).then(a=>{if(a&&a.at&&a.until>now())$p('#asi').textContent='Сейчас запланирован: '+SKIES[a.sky].n+' в '+new Date(a.at).toLocaleString('ru-RU')}).catch(()=>{});
- /* опросы */
- const po=$p('#po'),addOpt=()=>{const d=document.createElement('div');d.style.cssText='display:flex;gap:6px;align-items:center;margin-bottom:6px';d.innerHTML='<input class="pot" maxlength="60" placeholder="Вариант ответа" style="margin:0;flex:1"><label style="font-size:12px;white-space:nowrap"><input type="checkbox" class="pak" style="width:auto"> просить текст</label><button class="d" style="margin:0;padding:8px 10px">×</button>';d.querySelector('button').onclick=()=>d.remove();po.appendChild(d)};
- addOpt();addOpt();$p('#pa').onclick=addOpt;
- $p('#pp').onclick=()=>{const q=$p('#pq').value.trim(),opts=[...po.children].map(d=>({t:d.querySelector('.pot').value.trim(),ask:d.querySelector('.pak').checked?1:0})).filter(o=>o.t);if(!q||opts.length<2)return toast('Нужен вопрос и минимум 2 варианта');
-  send('/polls/'+id(),{q,opts,ts:now(),open:1},'Опрос опубликован').then(()=>{$p('#pq').value='';po.innerHTML='';addOpt();addOpt();loadPolls()})};
- let POLLS={};
- async function loadPolls(){try{POLLS=await J(U('/polls'))||{};const pl=$p('#pl');pl.innerHTML=Object.entries(POLLS).sort((a,b)=>b[1].ts-a[1].ts).map(([k,v])=>`<div style="margin:8px 0;padding:8px;border:1px solid #4a3a8f;border-radius:10px"><b>${esc(v.q)}</b> ${v.open?'':'(закрыт)'}<br><button class="s" data-r="${k}">Результаты</button><button class="s" data-c="${k}">${v.open?'Закрыть':'Открыть'}</button><button class="d" data-d="${k}">Удалить</button><div data-o="${k}"></div></div>`).join('')||'Опросов нет';
-   pl.querySelectorAll('[data-r]').forEach(b=>b.onclick=async()=>{const k=b.dataset.r,v=POLLS[k],a=await J(U('/pollans/'+k,'',await atok()))||{},c=v.opts.map(()=>0),rows=Object.values(a).sort((x,y)=>(y.ts||0)-(x.ts||0));for(const x of rows)if(c[x.o]!=null)c[x.o]++;
-    pl.querySelector(`[data-o="${k}"]`).innerHTML=v.opts.map((o,i)=>`<div>${esc(o.t)}: <b>${c[i]}</b></div>`).join('')+`<div style="margin-bottom:6px">Всего ответов: <b>${rows.length}</b></div>`+rows.map(x=>`<div style="display:flex;gap:10px;align-items:center;padding:8px;margin-bottom:5px;border-radius:10px;background:#150f35">${avH(x.av,38,x.fr)}<div style="flex:1;min-width:0"><b>${esc(x.nick||'?')}</b>${roleTag(x.nick)}<div style="color:#b9a6ff">${esc((v.opts[x.o]||{}).t||'—')}</div>${x.text?`<div style="color:#ffc857;word-break:break-word">«${esc(x.text)}»</div>`:''}</div></div>`).join('')});
-   pl.querySelectorAll('[data-c]').forEach(b=>b.onclick=async()=>{await W('/polls/'+b.dataset.c+'/open',POLLS[b.dataset.c].open?0:1);loadPolls()});
-   pl.querySelectorAll('[data-d]').forEach(b=>b.onclick=async()=>{await W('/polls/'+b.dataset.d,null);await W('/pollans/'+b.dataset.d,null);loadPolls()});
-   const rs=$p('#rs');rs.innerHTML='<option value="all">Все игроки</option>'+Object.entries(POLLS).map(([k,v])=>`<option value="${k}">Ответившие на: ${esc(v.q.slice(0,30))}</option>`).join('');
-  }catch(e){}}
- loadPolls();
- $p('#rs').onchange=()=>{const k=$p('#rs').value,ro=$p('#ro');ro.hidden=k==='all';if(k!=='all')ro.innerHTML='<option value="">Любой ответ</option>'+POLLS[k].opts.map((o,i)=>`<option value="${i}">Ответ: ${esc(o.t)}</option>`).join('')};
- $p('#rg').onclick=async()=>{try{const k=$p('#rs').value;let nicks=[];
-  if(k==='all'){nicks=Object.values(await J(U('/users'))||{}).map(u=>u.nick)}
-  else{const a=await J(U('/pollans/'+k,'',await atok()))||{},o=$p('#ro').value;nicks=Object.values(a).filter(x=>o===''||String(x.o)===o).map(x=>x.nick)}
-  nicks=nicks.filter(Boolean);if(!nicks.length)return $p('#rr').textContent='Некого выбирать';const w=nicks[Math.floor(Math.random()*nicks.length)];$p('#rr').innerHTML='Победитель: <b style="color:#ffc857;font-size:20px">'+esc(w)+'</b> (из '+nicks.length+')';
-  const c=+$p('#rc').value||0;if(c>0){const u=await J(U('/nicks/'+w.toLowerCase()));if(u){const v={id:id(),coins:c,pts:0,vip:0};await W('/gifts/'+u+'/'+v.id,v);toast('Монеты отправлены победителю')}}}catch(e){toast('Ошибка: '+e.message)}};
- $p('#rl2').onclick=()=>{const l=$p('#rt').value.split('\n').map(x=>x.trim()).filter(Boolean);$p('#rr2').innerHTML=l.length?'Выпало: <b style="color:#ffc857;font-size:20px">'+esc(l[Math.floor(Math.random()*l.length)])+'</b>':'Список пуст'};
- $p('#rab').onclick=()=>{const k=Object.keys(SKIES),s=k[Math.floor(Math.random()*k.length)];$p('#rr2').innerHTML='Выпал абьюз: <b style="color:#ffc857;font-size:20px">'+SKIES[s].n+'</b> <button id="rgo">Запустить на 5 минут</button>';$p('#as').value=s;$p('#rgo').onclick=()=>send('/live/abuse',{id:id(),sky:s,at:0,until:now()+300000},'Абьюз запущен')};
- /* выдача */
- $p('#gv').onclick=async()=>{try{const n=$p('#gn').value.trim().toLowerCase(),u=await J(U('/nicks/'+n));if(!u)throw new Error('ник не найден');const v={id:id(),coins:+$p('#gc').value||0,pts:+$p('#gp').value||0,vip:$p('#gvip').checked?1:0};await W('/gifts/'+u+'/'+v.id,v);toast('Выдано игроку '+n)}catch(e){toast('Ошибка: '+e.message)}};
- /* админы (только владелец) */
- if(pass){const showA=async()=>{await loadRoles();$p('#alist').innerHTML=Object.entries(ADM.list).map(([u,n])=>`<div style="margin:6px 0">${esc(n)} <button class="d" data-u="${u}">Убрать</button></div>`).join('')||'Админов пока нет';$p('#alist').querySelectorAll('[data-u]').forEach(b=>b.onclick=async()=>{await W('/admins/list/'+b.dataset.u,null);showA()})};showA();
-  $p('#aadd').onclick=async()=>{try{const n=$p('#an').value.trim(),u=await J(U('/nicks/'+n.toLowerCase()));if(!u)throw new Error('такого ника нет');await W('/admins/list/'+u,n);$p('#an').value='';toast('Теперь '+n+' админ');showA()}catch(e){toast('Ошибка: '+e.message)}}}
- /* события-пазлы */
- const shrink=(f,sz,q)=>new Promise((ok,no)=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=c.height=sz;const x=c.getContext('2d'),m=Math.min(im.width,im.height);x.drawImage(im,(im.width-m)/2,(im.height-m)/2,m,m,0,0,sz,sz);ok(c.toDataURL('image/jpeg',q))};im.onerror=no;im.src=URL.createObjectURL(f)});
- $p('#ev1').onclick=async()=>{try{const m=$p('#em').value,fs=[...p.querySelectorAll('.pf')],ns=[...p.querySelectorAll('.pn')],gf=$p('#gf').files[0];
-  if(!m)throw new Error('выбери месяц');if(fs.some(f=>!f.files[0])||!gf)throw new Error('нужны 6 картинок пазлов и картинка главного приза');toast('Готовлю картинки...');
-  const[y,mo]=m.split('-').map(Number),pz=[];for(let i=0;i<6;i++){const f=fs[i].files[0];pz.push({n:ns[i].value.trim()||'Пазл '+(i+1),img:await shrink(f,600,.7),av:await shrink(f,160,.75)})}
-  const ev={title:$p('#et').value.trim()||'Событие',sub:$p('#es').value.trim(),c1:$p('#e1').value,c2:$p('#e2').value,pz,gp:{n:$p('#gn2').value.trim()||'Главный приз',img:await shrink(gf,360,.75),av:await shrink(gf,160,.75)},start:new Date(y,mo-1,1).getTime(),end:new Date(y,mo,1).getTime()-1,v:now()};
-  await W('/events/'+m,ev);toast('Событие опубликовано')}catch(e){toast('Ошибка: '+e.message)}};
- $p('#evl').onclick=async()=>{try{const k=Object.keys(await J(U('/events','shallow=true'))||{}),o=$p('#evo');o.innerHTML=k.length?k.map(x=>`<div style="margin:6px 0">${x} <button class="d" data-k="${x}">Удалить</button></div>`).join(''):'Событий нет';
-  o.querySelectorAll('[data-k]').forEach(b=>b.onclick=async()=>{await W('/events/'+b.dataset.k,null);b.parentNode.remove()})}catch(e){toast('Ошибка: '+e.message)}};
-}
-
-/* ===== Клиент: запланированный абьюз, таймер, перезагрузка, уведомления ===== */
-const cd=document.createElement('div');cd.id='oCd';cd.hidden=true;document.body.appendChild(cd);
-function iconURL(u){for(const l of document.querySelectorAll('link[rel=icon],link[rel=apple-touch-icon]'))l.href=u}
-function hourglassIcon(label,red){const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=c.height=192;const x=c.getContext('2d');
-  const gr=x.createLinearGradient(0,0,192,192);gr.addColorStop(0,red?'#5a0f2a':'#2b1a6b');gr.addColorStop(1,'#07061a');x.fillStyle=gr;x.fillRect(0,0,192,192);
-  x.fillStyle='#ffd166';x.strokeStyle='#fff3c4';x.lineWidth=7;x.lineJoin='round';x.beginPath();x.moveTo(52,22);x.lineTo(140,22);x.lineTo(108,76);x.lineTo(140,130);x.lineTo(52,130);x.lineTo(84,76);x.closePath();x.globalAlpha=.25;x.fill();x.globalAlpha=1;x.stroke();
-  x.fillStyle='#ffd166';x.beginPath();x.moveTo(66,120);x.lineTo(126,120);x.lineTo(96,90);x.closePath();x.fill();x.fillRect(93,70,6,22);
-  x.fillStyle='#fff';x.font='800 58px system-ui,sans-serif';x.textAlign='center';x.textBaseline='alphabetic';x.lineWidth=8;x.strokeStyle='#07061a';x.strokeText(label,96,180);x.fillText(label,96,180);iconURL(c.toDataURL())};im.src='icon-192.png'}
-let sched=null,lastIconLbl='';
-function cdParts(ms){const s=Math.ceil(ms/1000);if(ms>=3600000){const h=Math.floor(s/3600),m=Math.floor(s%3600/60);return{txt:h+' ч '+String(m).padStart(2,'0')+' мин',lbl:h+'ч'}}
- const m=Math.floor(s/60),ss=s%60;return{txt:String(m).padStart(2,'0')+':'+String(ss).padStart(2,'0'),lbl:ms>=60000?m+'м':s+'с'}}
-setInterval(()=>{if(!sched){if(!cd.hidden){cd.hidden=true;if(!abuse)setIcon(null)}return}
- const ms=sched.at-now();if(ms<=0){const a=sched;sched=null;cd.hidden=true;startAbuse({...a,at:0});return}
- const P=cdParts(ms),n=SKIES[sched.sky]?SKIES[sched.sky].n:'';cd.hidden=false;cd.className=ms<=20000?'hot':'';
- cd.innerHTML='<small>Админ-абьюз · '+esc(n)+'</small><b>'+P.txt+'</b>';
- if(P.lbl!==lastIconLbl){lastIconLbl=P.lbl;hourglassIcon(P.lbl,ms<=20000)}
- const show=state==='menu'||state==='play'||state==='paused';cd.style.display=show?'':'none'},250);
-let rlBusy=false;
-function doReload(r){if(!r||!r.id||LS('o_r')===r.id||now()-r.ts>600000||rlBusy)return;rlBusy=true;
- const go=async()=>{if(state==='play'||state==='paused'){setTimeout(go,3000);return}LS('o_r',r.id);toast('Админ обновляет игру…');setTimeout(async()=>{try{for(const k of await caches.keys())if(k.startsWith('orbita-v'))await caches.delete(k)}catch(e){}location.reload()},1500)};go()}
-function showNotice(n){if(!n||!n.id||LS('o_n')===n.id||now()-n.ts>3600000)return;LS('o_n',n.id);
- banner((n.title?n.title+'. ':'')+(n.body||''),'#ffc857');
- try{if('Notification' in window&&Notification.permission==='granted'&&navigator.serviceWorker&&document.hidden)navigator.serviceWorker.ready.then(r=>r.showNotification(n.title||'Орбита',{body:n.body||'',icon:'icon-192.png',badge:'badge-96.png',tag:'orbita-notice'}))}catch(e){}}
-async function enableNotify(){let perm='denied';try{perm=await Notification.requestPermission()}catch(e){}
- if(perm!=='granted')return toast('Разреши уведомления в настройках телефона');
- try{const reg=await navigator.serviceWorker.ready;if('periodicSync' in reg){await reg.periodicSync.register('orbita-live',{minInterval:3600000})}reg.showNotification('Уведомления включены',{body:'Теперь ты узнаешь об админ-абьюзах и событиях',icon:'icon-192.png',badge:'badge-96.png',tag:'orbita-hello'})}catch(e){}
- LS('o_notif','1');toast('Уведомления включены')}
-window.O_notify=enableNotify;
-
-
-/* ===== Опросы у игрока ===== */
-async function checkPoll(){if(!LIVE||!PF||PF.uid==='local'||state!=='menu'||document.querySelector('#oPoll,#oReg,#oAdm'))return;
- try{const P=await J(U('/polls'))||{};for(const[k,v]of Object.entries(P).sort((a,b)=>a[1].ts-b[1].ts)){if(!v.open||LS('o_poll_'+k))continue;showPoll(k,v);break}}catch(e){}}
-function showPoll(k,v){const o=document.createElement('div');o.id='oPoll';o.style.cssText='position:fixed;inset:0;z-index:450;background:rgba(5,3,20,.92);display:flex;align-items:center;justify-content:center;padding:16px;font:15px system-ui;color:#eee;overflow:auto';
- o.innerHTML='<div style="max-width:380px;width:100%;background:#150f35;border:1px solid #6d45ff;border-radius:18px;padding:18px"><h3 style="margin:0 0 12px;color:#fff;font-size:17px" id="pq"></h3><div id="pb"></div><div id="px" hidden><textarea id="pt" rows="3" maxlength="300" class="o-in" placeholder="Напиши подробнее"></textarea><button class="o-b big" id="ps">Отправить</button></div><button class="o-b" id="pc" style="background:#2a2060;margin-top:10px">Пропустить</button></div>';
- document.body.appendChild(o);o.querySelector('#pq').textContent=v.q;let pick=-1;
- const send=async text=>{try{const t=await pAuth();await fetch(U('/pollans/'+k+'/'+PF.uid,'',t),{method:'PUT',body:JSON.stringify({o:pick,text:text||'',nick:PF.nick,av:typeof PF.av==='string'?PF.av:PF.av,fr:PF.fr||0,ts:now()})});LS('o_poll_'+k,'1');o.remove();toast('Спасибо за ответ!')}catch(e){toast('Не удалось отправить, попробуй позже')}};
- v.opts.forEach((op,i)=>{const b=document.createElement('button');b.className='o-b big';b.style.margin='6px 0';b.textContent=op.t;b.onclick=()=>{pick=i;if(op.ask){o.querySelector('#pb').hidden=true;o.querySelector('#pc').hidden=true;o.querySelector('#px').hidden=false;o.querySelector('#ps').onclick=()=>send(o.querySelector('#pt').value.trim())}else send('')};o.querySelector('#pb').appendChild(b)});
- o.querySelector('#pc').onclick=()=>{LS('o_poll_'+k,'1');o.remove()}}
-setInterval(checkPoll,25000);setTimeout(checkPoll,4000);
 loadEv();setInterval(loadEv,600000);pullProg();
+
+/* ===== ОРБИТА 3: роли, опросы, расписание, миры, Новый год, VIP, котёл ===== */
+const BOOT=Date.now();let SCH=null,ROLE=null,STAFF={};
+const vals=o=>Object.entries(o||{}).map(([k,u])=>({...u,uid:k}));
+const rb=uid=>STAFF[uid]==='owner'?' <i class="o-vip o-own">Владелец</i>':STAFF[uid]==='admin'?' <i class="o-vip o-adm">Админ</i>':'';
+async function ensureTok(){if(ROLE==='owner'){if(!token)await login(pass)}else token=await pAuth()}
+function showNotice(t){top('Оповещение: '+t,'#ffc857',9000);try{if(window.Notification&&Notification.permission==='granted'&&document.hidden)navigator.serviceWorker.ready.then(r=>r.showNotification('Орбита',{body:t,icon:'icon-192.png',badge:'badge-96.png',tag:'o-n'}))}catch(e){}}
+function showPoll(pl){if($$('#oPoll'))return;const o=document.createElement('div');o.id='oPoll';o.className='o-sheet';o.style.cssText='z-index:420;justify-content:center;padding:20px;background:rgba(5,3,20,.97)';
+ o.innerHTML='<div style="max-width:420px;margin:auto;width:100%"><h2 class="pq"></h2><div class="po"></div><div class="pt"></div></div>';document.body.appendChild(o);$$('.pq',o).textContent=pl.q;const po=$$('.po',o);
+ (pl.opts||[]).forEach((op,i)=>{const b=document.createElement('button');b.className='o-b big';b.textContent=op.t;b.onclick=()=>{if(op.ask){po.style.display='none';$$('.pt',o).innerHTML='<p class="o-mt pa"></p><textarea class="o-in" rows="3" maxlength="300" placeholder="Напиши, что именно"></textarea><button class="o-b big">Отправить</button>';$$('.pa',o).textContent=op.t;$$('.pt button',o).onclick=()=>sendPoll(pl,i,$$('.pt textarea',o).value.trim(),o)}else sendPoll(pl,i,'',o)};po.appendChild(b)});
+ const sk=document.createElement('button');sk.className='o-b';sk.style.background='#2a2060';sk.textContent='Пропустить';sk.onclick=()=>{LS('o_pl',pl.id);o.remove()};po.appendChild(sk)}
+async function sendPoll(pl,i,txt,o){try{const t=await pAuth(),r=await fetch(U('/polls/'+pl.id+'/'+PF.uid,'',t),{method:'PUT',body:JSON.stringify({o:i,a:(pl.opts[i]||{}).t||'',txt:txt,nick:PF.nick,av:PF.av,fr:PF.fr||0,ts:now()})});if(!r.ok)throw 0;LS('o_pl',pl.id);o.remove();toast('Спасибо за ответ')}catch(e){toast('Не удалось отправить, попробуй позже')}}
+
+/* ===== Таймер до запланированного абьюза + иконка-песочные часы ===== */
+const cd=document.createElement('div');cd.id='oCd';document.body.appendChild(cd);let lastIc='';
+function hgIcon(lab){const c=document.createElement('canvas');c.width=c.height=192;const x=c.getContext('2d'),gr=x.createLinearGradient(0,0,192,192);gr.addColorStop(0,'#3a1a6e');gr.addColorStop(1,'#0a0722');x.fillStyle=gr;x.fillRect(0,0,192,192);
+ x.fillStyle='#ffd166';x.beginPath();x.moveTo(52,22);x.lineTo(140,22);x.lineTo(104,76);x.lineTo(140,130);x.lineTo(52,130);x.lineTo(88,76);x.closePath();x.fill();
+ x.fillStyle='#0a0722';x.beginPath();x.moveTo(66,34);x.lineTo(126,34);x.lineTo(96,72);x.closePath();x.fill();x.fillStyle='#ff9b4a';x.beginPath();x.moveTo(70,122);x.lineTo(122,122);x.lineTo(96,98);x.closePath();x.fill();
+ x.fillStyle='#fff';x.font='bold 52px system-ui';x.textAlign='center';x.fillText(lab,96,182);const u=c.toDataURL();for(const l of document.querySelectorAll('link[rel=icon],link[rel=apple-touch-icon]'))l.href=u}
+const clrBadge=()=>{try{navigator.clearAppBadge&&navigator.clearAppBadge()}catch(e){}};
+setInterval(()=>{const s=SCH;if(!s){cd.style.display='none';if(lastIc){lastIc='';if(!abuse)setIcon(null);clrBadge()}return}
+ const t=now();if(t>=s.at){cd.style.display='none';if(t<s.at+s.dur)startAbuse({id:s.id,sky:s.sky,until:s.at+s.dur});else SCH=null;lastIc='';clrBadge();return}
+ const sec=Math.ceil((s.at-t)/1000);let txt,lab,bad;
+ if(sec>=3600){const h=Math.floor(sec/3600),m=Math.floor((sec%3600)/60);txt=h+' ч '+m+' мин';lab=h+'ч';bad=h}else if(sec>=60){const m=Math.ceil(sec/60);txt=m+' мин';lab=m+'м';bad=m}else{txt=sec+' сек';lab=sec+'с';bad=sec}
+ cd.textContent='Админ-абьюз «'+((SKIES[s.sky]||{}).n||'')+'» через '+txt;cd.style.display='block';cd.classList.toggle('hot',sec<=20);if(sec<=20)tn(sec<=5?1300:850,0,.08,'square',.05);
+ if(lab!==lastIc){lastIc=lab;hgIcon(lab);try{navigator.setAppBadge&&navigator.setAppBadge(bad)}catch(e){}}},1000);
+
+/* ===== Миры (планеты) ===== */
+const WORLDS=[
+ {n:'Меркурий',h:35,d:30,rf:'#3d3a38',rs:'#c4bbb2',bf:'#fff1c9',bs:'#ffc857',bg:'255,200,87',st:'cr',c:'#9a9088'},
+ {n:'Венера',h:48,d:25,rf:'#5a3a14',rs:'#ffb347',bf:'#fff0b0',bs:'#ff9f1c',bg:'255,170,60',st:'lava',c:'#e8b04a'},
+ {n:'Земля',h:210,d:70,rf:'#2f3a46',rs:'#9ec8ff',bf:'#d6f5ff',bs:'#3ee6ff',bg:'62,230,255',st:'cr',c:'#4a9be8'},
+ {n:'Марс',h:8,d:25,rf:'#5a2418',rs:'#ff6a3d',bf:'#ffd9c7',bs:'#ff5470',bg:'255,100,90',st:'dust',c:'#d2562c'},
+ {n:'Юпитер',h:28,d:35,rf:'#6b4a2f',rs:'#e9b27a',bf:'#ffe3c2',bs:'#e08a3c',bg:'240,160,90',st:'band',c:'#d9a066'},
+ {n:'Сатурн',h:52,d:30,rf:'#6a5a3a',rs:'#f2d98c',bf:'#fff3c7',bs:'#e7c76a',bg:'240,210,120',st:'band',c:'#e6cf8a',ring:1},
+ {n:'Уран',h:178,d:30,rf:'#1f4a55',rs:'#8ff0ff',bf:'#d6fffb',bs:'#3ee6d0',bg:'60,230,210',st:'ice',c:'#7fe3e8',ring:2},
+ {n:'Нептун',h:235,d:30,rf:'#1a2460',rs:'#6a8cff',bf:'#d7e0ff',bs:'#4a6cff',bg:'90,120,255',st:'ice',c:'#3f5fe0',spark:1},
+ {n:'Плутон',h:290,d:35,rf:'#3a2a4a',rs:'#d0a0ff',bf:'#f0dcff',bs:'#b07cff',bg:'176,124,255',st:'cr',c:'#b9a6c8'},
+ {n:'Солнце',h:14,d:25,rf:'#7a2a00',rs:'#ffd166',bf:'#fff6c0',bs:'#ffb300',bg:'255,190,60',st:'sun',c:'#ffb300',spark:1}];
+window.O_RD=function(g,sz){const W2=window.O_W;if(!W2)return;g.save();
+ if(W2.st==='cr'){g.strokeStyle='rgba(255,255,255,.25)';g.lineWidth=Math.max(1,sz*.05);g.beginPath();g.arc(-sz*.3,sz*.25,sz*.16,0,6.283);g.arc(sz*.05,-sz*.35,sz*.1,0,6.283);g.stroke()}
+ else if(W2.st==='lava'||W2.st==='sun'){g.strokeStyle=W2.st==='sun'?'rgba(255,240,150,.9)':'rgba(255,140,40,.85)';g.lineWidth=Math.max(1,sz*.06);g.shadowColor='#ff9b4a';g.shadowBlur=sz*.4;g.beginPath();g.moveTo(-sz*.5,-sz*.1);g.lineTo(-sz*.1,sz*.1);g.lineTo(sz*.15,-sz*.15);g.lineTo(sz*.5,sz*.2);g.stroke()}
+ else if(W2.st==='band'){g.strokeStyle='rgba(255,230,190,.35)';g.lineWidth=Math.max(1,sz*.1);for(let k=-1;k<=1;k++){g.beginPath();g.moveTo(-sz*.7,k*sz*.3);g.lineTo(sz*.7,k*sz*.3+sz*.05);g.stroke()}}
+ else if(W2.st==='ice'){g.strokeStyle='rgba(255,255,255,.45)';g.lineWidth=Math.max(1,sz*.05);g.beginPath();g.moveTo(-sz*.5,0);g.lineTo(0,-sz*.5);g.lineTo(sz*.5,0);g.moveTo(0,-sz*.5);g.lineTo(0,sz*.5);g.stroke()}
+ else if(W2.st==='dust'){g.fillStyle='rgba(255,200,160,.35)';for(let k=0;k<5;k++){g.beginPath();g.arc(Math.cos(k*2.4)*sz*.5,Math.sin(k*2.4)*sz*.45,sz*.06,0,6.283);g.fill()}}
+ g.restore()};
+window.O_BD=function(g,x,y,pr){const W2=window.O_W;g.save();
+ if(W2&&W2.ring){g.strokeStyle=W2.bs;g.lineWidth=Math.max(1,pr*.14);g.beginPath();g.ellipse(x,y,pr*(W2.ring===2?.55:2),pr*(W2.ring===2?1.9:.55),W2.ring===2?0:-.35,0,6.283);g.stroke()}
+ if(W2&&W2.spark){g.strokeStyle='#fff';g.lineWidth=Math.max(1,pr*.12);g.beginPath();g.moveTo(x-pr*.9,y);g.lineTo(x+pr*.9,y);g.moveTo(x,y-pr*.9);g.lineTo(x,y+pr*.9);g.stroke()}
+ if(window.O_X){g.fillStyle='rgba(255,60,80,.45)';g.beginPath();g.arc(x,y,pr*.98,0,6.283);g.fill();g.fillStyle='#ffd166';g.fillRect(x-pr*.28,y-pr*1.75,pr*.56,pr*.4);g.strokeStyle='#ffd166';g.lineWidth=Math.max(1,pr*.08);g.beginPath();g.arc(x,y-pr*1.9,pr*.22,Math.PI,0);g.stroke()}
+ g.restore()};
+const wUnlocked=i=>i===0||((PF&&PF.ww||{})[i-1]||0)>=3;let wv=0;
+const wbox=document.createElement('div');wbox.id='oWorld';{const mn=$$('#scrMain .menu');if(mn)mn.parentNode.insertBefore(wbox,mn)}
+function renderWorld(){if(!PF)return;const w=WORLDS[wv],lk=!wUnlocked(wv);wbox.innerHTML=`<button type="button" data-d="-1">‹</button><div class="wb"><span class="wp" style="background:radial-gradient(circle at 35% 30%,#fff9,${w.c} 45%,#000a)"></span><div><b>${w.n}</b><small>${lk?'Закрыт: пройди 3 уровня в мире «'+WORLDS[wv-1].n+'» ('+Math.min(3,(PF.ww||{})[wv-1]||0)+'/3)':(PF.world||0)===wv?'Выбран':'Нажми, чтобы выбрать'}</small></div></div><button type="button" data-d="1">›</button>`}
+wbox.onclick=e=>{const d=e.target.closest('[data-d]');if(d){wv=(wv+ +d.dataset.d+WORLDS.length)%WORLDS.length;renderWorld();return}if(e.target.closest('.wb')&&wUnlocked(wv)){PF.world=wv;saveAll();applyWorld();sfx.ding()}};
+function applyWorld(){if(!PF)return;const i=wUnlocked(PF.world||0)?(PF.world||0):0;wv=i;window.O_W=WORLDS[i];renderWorld()}
+function worldWin(win){if(!PF||!win)return;const i=PF.world||0;PF.ww=PF.ww||{};const was=wUnlocked(i+1);PF.ww[i]=(PF.ww[i]||0)+1;if(i+1<WORLDS.length&&!was&&wUnlocked(i+1))top('Открыт новый мир: '+WORLDS[i+1].n,'#7dffb0',5000);saveAll();renderWorld()}
+applyWorld();
+
+/* ===== Новый год: 1 декабря — 20 января ===== */
+window.O_X=(()=>{const d=new Date(),m=d.getMonth();return m===11||(m===0&&d.getDate()<=20)})();
+if(window.O_X){const gr=document.createElement('div');gr.id='oGar';document.body.appendChild(gr)}
+setInterval(()=>{if(PF&&PF.vip&&!(PF.frs||[]).includes(5)){PF.frs=(PF.frs||[]).concat(5);saveAll()}},3000);
+
+/* ===== Магазин (ангар + усилители + выхлоп в одном месте) ===== */
+function drawShopX(){const o=$('oShopX');if(!o||!PF)return;const inv=PF.inv=PF.inv||{},fl=FLAMES.slice();if(PF.vip)fl.push(['#ffd166','Золотой (VIP)']);
+ o.innerHTML=`<h3>Усилители на забег</h3>${BOOST.map(([k,t,d,c])=>`<div class="o-row2"><span><b>${t}</b><br><small>${d} · в запасе: ${inv[k]||0}</small></span><button class="o-b" data-b="${k}">${c}</button></div>`).join('')}
+  <h3>Цвет выхлопа корабля</h3><div class="o-row2"><span><i class="o-fl" style="background:#ffb066"></i>Стандартный</span><button class="o-b" data-f="">${!PF.flame?'Выбран':'Выбрать'}</button></div>
+  ${fl.map(([c,n])=>{const own=(PF.flames||[]).includes(c)||(PF.vip&&c==='#ffd166');return `<div class="o-row2"><span><i class="o-fl" style="background:${c};box-shadow:0 0 10px ${c}"></i>${n}</span><button class="o-b" data-f="${c}">${own?(PF.flame===c?'Выбран':'Выбрать'):FLAME_COST}</button></div>`}).join('')}`;
+ o.querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>{const it=BOOST.find(x=>x[0]===b.dataset.b);if(save.coins<it[3]){toast('Не хватает монет');return}save.coins-=it[3];persist();showCoins();inv[it[0]]=(inv[it[0]]||0)+1;saveAll();sfx.ding();drawShopX()});
+ o.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{const c=b.dataset.f,own=!c||(PF.flames||[]).includes(c)||(PF.vip&&c==='#ffd166');if(!own){if(save.coins<FLAME_COST){toast('Не хватает монет');return}save.coins-=FLAME_COST;persist();showCoins();PF.flames=(PF.flames||[]).concat(c)}PF.flame=c;window.O_FLAME=c;saveAll();sfx.ding();drawShopX()})}
+const _rs=renderShop;renderShop=function(){_rs();drawShopX()};
+
+/* ===== Событие «Котёл»: пятница, суббота, воскресенье ===== */
+const PCOL=['#ff5470','#4aa8ff','#7dffb0','#ffd166','#b07cff'],PSYM=['●','▲','■','◆','★'],SIZES=[3,3,3,4,4,4],PREWT=['100 монет','Щит на забег','120 очков','200 монет','Магнит на забег','600 монет, ×2 монеты и щит'],PRIC=['🪙','🛡️','⭐','🪙','🧲','🎁'];
+const potKey=()=>{const d=new Date(),w=d.getDay();if(w!==5&&w!==6&&w!==0)return null;const s=new Date(d);s.setDate(d.getDate()-(w===5?0:w===6?1:2));return dayKey(s)};
+const potLeft=()=>{const w=new Date().getDay();return w===5?3:w===6?2:1};
+function pot(){const k=potKey();let P=null;try{P=JSON.parse(LS('o_pt'))}catch(e){}if(!P||P.k!==k)P={k,n:0,b:0,done:false};return P}
+const savePot=P=>{LS('o_pt',JSON.stringify(P));saveAll()};
+function potEarn(win,flaw){if(!win||!potKey()||!PF)return;const P=pot();if(P.done)return;const n=flaw?2:1;P.n+=n;savePot(P);top('Зелье +'+n+' · событие «Котёл»','#b07cff',3500)}
+function givePotRew(i){if(i===0){addDirect(100);return '100 монет'}if(i===3){addDirect(200);return '200 монет'}if(i===2){PF.pts+=120;PF.wk+=120;return '120 очков'}PF.inv=PF.inv||{};
+ if(i===1){PF.inv.shield=(PF.inv.shield||0)+1;return 'щит на забег'}if(i===4){PF.inv.magnet=(PF.inv.magnet||0)+1;return 'магнит на забег'}addDirect(600);PF.inv.x2=(PF.inv.x2||0)+1;PF.inv.shield=(PF.inv.shield||0)+1;return '600 монет, ×2 монеты и щит'}
+const shuf=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+function shatter(el,col){
+ if(!el)return;const b=el.getBoundingClientRect(),x0=b.left+b.width/2,y0=b.top+b.height/2;
+ for(let k=0;k<14;k++){const d=document.createElement('i');d.className='pt-sh';d.style.cssText='left:'+x0+'px;top:'+y0+'px;background:'+col;document.body.appendChild(d);
+  const a=Math.random()*6.283,r=30+Math.random()*70;
+  d.animate([{transform:'translate(-50%,-50%) rotate(0)',opacity:1},{transform:`translate(${Math.cos(a)*r}px,${Math.sin(a)*r+40+Math.random()*60}px) rotate(${Math.random()*600-300}deg)`,opacity:0}],{duration:600+Math.random()*300,easing:'cubic-bezier(.2,.7,.4,1)'}).onfinish=()=>d.remove()}
+ el.animate([{transform:'scale(1)'},{transform:'scale(1.25) rotate(8deg)'},{transform:'scale(0)'}],{duration:260,fill:'forwards'})}
+function openPot(){closeSheets();const o=document.createElement('div');o.id='oPot';o.className='o-sheet';o.style.background='linear-gradient(170deg,#3a1a6e,#0a0722 48%)';
+ o.innerHTML=`<div class="o-bar"><b style="padding:9px">Котёл зельевара</b><button class="x" style="margin-left:auto">Закрыть</button></div><div class="o-body pt-body">
+  <p class="o-mt" id="pd" style="margin:0;color:#ffd166;font-weight:800"></p>
+  <div class="pt-top"><div class="o-cald" id="pcd"><span class="o-bub" style="left:48px"></span><span class="o-bub" style="left:72px;animation-delay:.7s"></span><span class="o-bub" style="left:96px;animation-delay:1.3s"></span>
+   <svg viewBox="0 0 220 180"><ellipse cx="110" cy="62" rx="78" ry="18" fill="#222"/><path d="M32 62c0 70 30 100 78 100s78-30 78-100z" fill="#2c2c3a"/><ellipse id="liq" cx="110" cy="62" rx="70" ry="13" fill="#7dffb0"/><path d="M38 62c2 30 12 52 28 66" stroke="#fff3" stroke-width="6" fill="none"/><rect x="60" y="160" width="14" height="14" rx="3" fill="#222"/><rect x="146" y="160" width="14" height="14" rx="3" fill="#222"/></svg></div>
+   <button type="button" class="pt-next" id="pnx"></button></div>
+  <div class="o-h"><span id="pn"></span><i id="pc"></i></div><p class="o-sub" id="pm" style="margin:4px 0 0"></p>
+  <div class="pt-low"><div class="pt-shelf" id="psh"></div><div class="pt-tray" id="ptr"></div><button class="o-b big" id="pb"></button></div></div>`;
+ document.body.appendChild(o);
+ const $o=s=>$$(s,o),tone=c=>tn(300+c*120,0,.3,'sine',.16);let P=pot(),busy=false;
+ const szNow=()=>SIZES[Math.min(P.b,5)],bottle=c=>`<span class="pt-bt" style="--c:${PCOL[c]}"><i>${PSYM[c]}</i></span>`,lq=c=>$o('#liq').setAttribute('fill',c>=0?PCOL[c]:'#7dffb0'),local=()=>LS('o_pt',JSON.stringify(P));
+ function render(msg){
+  const r=P.r,sz=szNow(),n=r?r.sol.length:sz;
+  $o('#pd').textContent=P.done?'Событие завершено':'осталось дней: '+potLeft();$o('#pn').textContent='Зелий в запасе: '+P.n;$o('#pc').textContent='Котёл '+Math.min(P.b+1,6)+' из 6';
+  $o('#pcd').style.transform='scale('+(1+Math.floor(P.b/3)*.1)+')';
+  $o('#pnx').innerHTML=P.done?'<small>Все награды получены</small><b>🎉 Событие пройдено</b><i>Список наград ›</i>':`<small>Следующая награда</small><b>${PRIC[P.b]} ${PREWT[P.b]}</b><i>Все награды ›</i>`;
+  $o('#psh').innerHTML=Array.from({length:n},(_,i)=>{const c=r?r.sl[i]:-1,lk=!!(r&&r.lk[i]);return `<button type="button" class="pt-slot${c>=0?' has':''}${lk?' ok':''}" data-i="${i}"${!r||lk||busy?' disabled':''}>${c>=0?bottle(c):''}${lk?'<em>✓</em>':''}</button>`}).join('');
+  const rest=r?r.set.filter(c=>!r.sl.includes(c)):[];
+  $o('#ptr').innerHTML=rest.length?rest.map(c=>`<button type="button" class="pt-tb" data-c="${c}"${busy?' disabled':''}>${bottle(c)}</button>`).join(''):`<span class="o-mt" style="margin:0">${r?'Все зелья на полке':P.done?'Все котлы сварены':'Здесь появятся твои зелья'}</span>`;
+  const pb=$o('#pb');pb.style.display=r||P.done?'none':'';pb.textContent='Варить (потратить зелий: '+sz+')';pb.disabled=P.n<sz;
+  $o('#pm').textContent=msg||(P.done?'Все шесть котлов сварены, награды получены.':r?'Попытка '+(r.a+1)+'. Нажимай на зелья снизу: они встают на полку по порядку. Нажми на зелье на полке, чтобы убрать его.':P.n<sz?'Нужно зелий: '+sz+'. Получай их за уровни: 1 за победу, 2 за победу без потери жизни.':'Нажми «Варить»: получишь '+sz+' разных зелий. Расставь их на полке в правильном порядке.')}
+ function place(c){const r=P.r;if(busy||!r||r.sl.includes(c))return;const i=r.sl.findIndex((x,j)=>x<0&&!r.lk[j]);if(i<0)return;
+  r.sl[i]=c;tone(c);lq(c);local();render();if(r.sl.every(x=>x>=0))check()}
+ function unplace(i){const r=P.r;if(busy||!r||r.lk[i]||r.sl[i]<0)return;r.sl[i]=-1;sfx.flip();local();render()}
+ async function check(){
+  busy=true;render('Проверяю порядок…');await sl(500);
+  const r=P.r,good=[],bad=[];r.a++;
+  r.sl.forEach((c,i)=>{if(r.lk[i])return;(c===r.sol[i]?good:bad).push(i)});good.forEach(i=>r.lk[i]=true);
+  render('Проверяю порядок…');if(good.length)sfx.ding();
+  if(bad.length){await sl(300);sfx.crash();const els=[...o.querySelectorAll('.pt-slot')];bad.forEach(i=>shatter(els[i].querySelector('.pt-bt'),PCOL[r.sl[i]]));await sl(800);bad.forEach(i=>r.sl[i]=-1)}
+  if(r.lk.every(Boolean)){await done();return}
+  savePot(P);busy=false;render('Верно: '+good.length+', разбилось: '+bad.length+'. Верные зелья остались на полке, расставь остальные.')}
+ async function done(){
+  const rw=givePotRew(P.b);P.b++;if(P.b>=6)P.done=true;P.r=null;savePot(P);syncPF();sfx.fan();
+  const cd=$o('#pcd');cd.classList.remove('win');void cd.offsetWidth;cd.classList.add('win');lq(-1);busy=false;
+  render('Получилось! Награда: '+rw+(P.done?'. Событие завершено!':'. Можно варить следующий котёл.'))}
+ function rewards(){const m=document.createElement('div');m.className='pt-modal';
+  m.innerHTML=`<div class="o-bar"><b style="padding:9px">Награды котлов</b><button class="x" style="margin-left:auto">Закрыть</button></div><div class="o-body">${PREWT.map((t,i)=>`<div class="o-row2${i===P.b&&!P.done?' cur':''}"><span><b>Котёл ${i+1}</b> · зелий нужно: ${SIZES[i]}<br><small>${PRIC[i]} ${t}</small></span><em>${i<P.b?'Получено':i===P.b&&!P.done?'Следующая':''}</em></div>`).join('')}</div>`;
+  o.appendChild(m);m.querySelector('.x').onclick=()=>m.remove()}
+ o.querySelector('.o-bar .x').onclick=()=>o.remove();
+ o.addEventListener('click',e=>{const t=e.target.closest('[data-c]');if(t&&!t.disabled){place(+t.dataset.c);return}
+  const sx=e.target.closest('[data-i]');if(sx&&!sx.disabled){unplace(+sx.dataset.i);return}if(e.target.closest('#pnx'))rewards()});
+ $o('#pb').onclick=()=>{if(busy||P.r||P.done)return;const sz=szNow();if(P.n<sz){toast('Нужно зелий: '+sz);return}
+  const set=shuf([0,1,2,3,4]).slice(0,sz);P.n-=sz;P.r={set,sol:shuf(set.slice()),sl:set.map(()=>-1),lk:set.map(()=>false),a:0};savePot(P);sfx.flip();lq(-1);render()};
+ render()}
+const potBtn=document.createElement('button');potBtn.id='oPotBtn';potBtn.type='button';potBtn.style.display='none';potBtn.innerHTML='<svg viewBox="0 0 220 180" width="44" height="36"><ellipse cx="110" cy="62" rx="78" ry="18" fill="#444"/><path d="M32 62c0 70 30 100 78 100s78-30 78-100z" fill="#2c2c3a"/><ellipse cx="110" cy="62" rx="70" ry="13" fill="#b07cff"/></svg><span></span>';document.body.appendChild(potBtn);potBtn.onclick=openPot;
+setInterval(()=>{const k=potKey(),show=!!k&&!!PF&&state==='menu'&&!$('overlay').hidden&&!$('scrMain').hidden&&!document.querySelector('#oPf,#oEvS,#oPot,#oAdm,#oReg,.o-anim');potBtn.style.display=show?'':'none';if(show){const P=pot();$$('span',potBtn).textContent=P.done?'Готово':'Зелий: '+P.n}},500);
+
 })();
 
 })();
