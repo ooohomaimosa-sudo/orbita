@@ -1840,7 +1840,10 @@ let PF=null;try{PF=JSON.parse(LS('o_pf')||'null')}catch(e){}
 const savePF=()=>LS('o_pf',JSON.stringify(PF));
 let pTok=null,pExp=0;
 const myUid=()=>{try{return JSON.parse(LS('o_pa')).uid}catch(e){return null}};
-async function pAuth(){
+async function pAuth(){const t=await pAuth0();adoptUid();return t}
+function adoptUid(){const u=myUid();if(!PF||PF.uid==='local'||!u||u===PF.uid||PF.pw)return;
+ PF.uid=u;savePF();try{fetch(U('/nicks/'+nkEnc(PF.nick),'',pTok),{method:'PUT',body:JSON.stringify(u)}).catch(()=>{})}catch(e){}}
+async function pAuth0(){
  if(pTok&&now()<pExp)return pTok;let a=null;try{a=JSON.parse(LS('o_pa'))}catch(e){}
  if(!a||!a.rt){sessionLost();throw new Error('Нужно войти заново')}
  let j;try{j=await(await fetch('https://securetoken.googleapis.com/v1/token?key='+CFG.apiKey,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'grant_type=refresh_token&refresh_token='+encodeURIComponent(a.rt)})).json()}catch(e){throw new Error('Нет связи с сервером')}
@@ -1918,9 +1921,11 @@ function runDone(win,b,stars,flaw){if(!PF)return;const mul=(DIFF[map.di]||{}).mu
  PF.pts+=p;PF.wk+=p;PF.t=now();savePF();rollWeek().then(syncPF);evCheck(win,b,p,flaw);potEarn(win,flaw);worldWin(win);if(p>0)pendingPts+=p;if(nd)top('Серия дней: '+PF.streak,'#ff9b4a',3500)}
 const _lose=lose;lose=function(){const b=basses;_lose();runDone(false,b,0,false)};
 const _win=win;win=function(){const b=basses,pc=map.total?b/map.total:1,fl=lives>=maxLives;_win();runDone(true,b,pc>=.8?3:pc>=.5?2:1,fl)};
-async function pollGifts(){if(!LIVE||!PF||PF.uid==='local')return;try{const t=await pAuth(),gf=await J(U('/gifts/'+PF.uid,'',t));if(!gf)return;const ms=[];
- for(const v of Object.values(gf)){if(v.coins){addDirect(v.coins);ms.push('монеты +'+v.coins)}if(v.pts){PF.pts+=v.pts;PF.wk+=v.pts;ms.push('очки +'+v.pts)}if(v.vip){PF.vip=1;PF.frs=PF.frs||[];if(!PF.frs.includes(5))PF.frs.push(5);ms.push('статус VIP')}}
- savePF();await fetch(U('/gifts/'+PF.uid,'',t),{method:'DELETE'});syncPF();top('Подарок от администратора: '+ms.join(', '),'#ffc857',8000)}catch(e){}}
+async function pollGifts(){if(!LIVE||!PF||PF.uid==='local')return;try{const t=await pAuth(),gf=await J(U('/gifts/'+PF.uid,'',t));if(!gf||typeof gf!=='object'||gf.error)return;
+ const list=Object.values(gf).filter(v=>v&&typeof v==='object'&&(v.coins||v.pts||v.vip));if(!list.length)return;
+ const dr=await fetch(U('/gifts/'+PF.uid,'',t),{method:'DELETE'});if(!dr.ok)return;
+ const ms=[];for(const v of list){if(v.coins){addDirect(v.coins);ms.push('монеты +'+v.coins)}if(v.pts){PF.pts+=v.pts;PF.wk+=v.pts;ms.push('очки +'+v.pts)}if(v.vip){PF.vip=1;PF.frs=PF.frs||[];if(!PF.frs.includes(5))PF.frs.push(5);ms.push('статус VIP')}}
+ savePF();syncPF();top('Подарок от администратора: '+ms.join(', '),'#ffc857',8000)}catch(e){}}
 
 /* сообщение админа: аватар, ник, роль */
 function msgCard(m){const e=document.createElement('div'),own=m.role==='Владелец';e.className='o-top o-msg';e.style.setProperty('--c',own?'#ffc857':'#8a5cff');
@@ -2094,7 +2099,7 @@ const st5=document.createElement('style');st5.textContent=`
 .pt-slot:disabled{opacity:1}
 .pt-slot em{position:absolute;right:-6px;top:-8px;width:22px;height:22px;border-radius:50%;background:#7dffb0;color:#0a2a18;font-style:normal;font-weight:800;display:grid;place-items:center;font-size:13px}
 .pt-tray{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:12px;min-height:92px;padding:12px 8px;margin-top:6px;border-radius:18px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1)}
-.pt-tb{border:0;background:none;padding:6px 4px 2px}.pt-tb:disabled{opacity:.5}.pt-tb:active .pt-bt{transform:scale(.92)}
+.pt-c{display:block;margin-top:5px;font-size:11px;color:#ffd166;font-weight:700}.pt-tb{border:0;background:none;padding:6px 4px 2px}.pt-tb:disabled{opacity:.5}.pt-tb:active .pt-bt{transform:scale(.92)}
 .pt-bt{display:block;position:relative;width:44px;height:56px;border-radius:9px 9px 20px 20px;border:3px solid rgba(255,255,255,.65);background:linear-gradient(160deg,var(--c),rgba(0,0,0,.65));filter:drop-shadow(0 0 6px var(--c));transition:transform .12s}
 .pt-bt::before{content:"";position:absolute;left:10px;top:-12px;width:16px;height:9px;border-radius:4px;background:#d9cbb0}
 .pt-bt::after{content:"";position:absolute;left:5px;top:8px;width:6px;height:22px;border-radius:4px;background:rgba(255,255,255,.35)}
@@ -2320,21 +2325,21 @@ function openPot(){closeSheets();const o=document.createElement('div');o.id='oPo
    <svg viewBox="0 0 220 180"><ellipse cx="110" cy="62" rx="78" ry="18" fill="#222"/><path d="M32 62c0 70 30 100 78 100s78-30 78-100z" fill="#2c2c3a"/><ellipse id="liq" cx="110" cy="62" rx="70" ry="13" fill="#7dffb0"/><path d="M38 62c2 30 12 52 28 66" stroke="#fff3" stroke-width="6" fill="none"/><rect x="60" y="160" width="14" height="14" rx="3" fill="#222"/><rect x="146" y="160" width="14" height="14" rx="3" fill="#222"/></svg></div>
    <button type="button" class="pt-next" id="pnx"></button></div>
   <div class="o-h"><span id="pn"></span><i id="pc"></i></div><p class="o-sub" id="pm" style="margin:4px 0 0"></p>
-  <div class="pt-low"><div class="pt-shelf" id="psh"></div><div class="pt-tray" id="ptr"></div><button class="o-b big" id="pb"></button></div></div>`;
+  <div class="pt-low"><div class="pt-shelf" id="psh"></div><div class="pt-tray" id="ptr"></div></div></div>`;
  document.body.appendChild(o);
  const $o=s=>$$(s,o),tone=c=>tn(300+c*120,0,.3,'sine',.16);let P=pot(),busy=false;
- const szNow=()=>SIZES[Math.min(P.b,5)],bottle=c=>`<span class="pt-bt" style="--c:${PCOL[c]}"><i>${PSYM[c]}</i></span>`,lq=c=>$o('#liq').setAttribute('fill',c>=0?PCOL[c]:'#7dffb0'),local=()=>LS('o_pt',JSON.stringify(P));
+ const szNow=()=>SIZES[Math.min(P.b,5)],ensure=()=>{if(P.done)return;if(!P.r){const set=shuf([0,1,2,3,4]).slice(0,szNow());P.r={set,sol:shuf(set.slice()),sl:set.map(()=>-1),lk:set.map(()=>false),a:0,pd:{}};LS('o_pt',JSON.stringify(P))}if(!P.r.pd)P.r.pd=Object.fromEntries(P.r.set.map(c=>[c,1]))},bottle=c=>`<span class="pt-bt" style="--c:${PCOL[c]}"><i>${PSYM[c]}</i></span>`,lq=c=>$o('#liq').setAttribute('fill',c>=0?PCOL[c]:'#7dffb0'),local=()=>LS('o_pt',JSON.stringify(P));
  function render(msg){
-  const r=P.r,sz=szNow(),n=r?r.sol.length:sz;
+  ensure();const r=P.r,sz=szNow(),n=r?r.sol.length:sz;
   $o('#pd').textContent=P.done?'Событие завершено':'осталось дней: '+potLeft();$o('#pn').textContent='Зелий в запасе: '+P.n;$o('#pc').textContent='Котёл '+Math.min(P.b+1,6)+' из 6';
   $o('#pcd').style.transform='scale('+(1+Math.floor(P.b/3)*.1)+')';
   $o('#pnx').innerHTML=P.done?'<small>Все награды получены</small><b>🎉 Событие пройдено</b><i>Список наград ›</i>':`<small>Следующая награда</small><b>${PRIC[P.b]} ${PREWT[P.b]}</b><i>Все награды ›</i>`;
   $o('#psh').innerHTML=Array.from({length:n},(_,i)=>{const c=r?r.sl[i]:-1,lk=!!(r&&r.lk[i]);return `<button type="button" class="pt-slot${c>=0?' has':''}${lk?' ok':''}" data-i="${i}"${!r||lk||busy?' disabled':''}>${c>=0?bottle(c):''}${lk?'<em>✓</em>':''}</button>`}).join('');
   const rest=r?r.set.filter(c=>!r.sl.includes(c)):[];
-  $o('#ptr').innerHTML=rest.length?rest.map(c=>`<button type="button" class="pt-tb" data-c="${c}"${busy?' disabled':''}>${bottle(c)}</button>`).join(''):`<span class="o-mt" style="margin:0">${r?'Все зелья на полке':P.done?'Все котлы сварены':'Здесь появятся твои зелья'}</span>`;
-  const pb=$o('#pb');pb.style.display=r||P.done?'none':'';pb.textContent='Варить (потратить зелий: '+sz+')';pb.disabled=P.n<sz;
-  $o('#pm').textContent=msg||(P.done?'Все шесть котлов сварены, награды получены.':r?'Попытка '+(r.a+1)+'. Нажимай на зелья снизу: они встают на полку по порядку. Нажми на зелье на полке, чтобы убрать его.':P.n<sz?'Нужно зелий: '+sz+'. Получай их за уровни: 1 за победу, 2 за победу без потери жизни.':'Нажми «Варить»: получишь '+sz+' разных зелий. Расставь их на полке в правильном порядке.')}
+  $o('#ptr').innerHTML=rest.length?rest.map(c=>`<button type="button" class="pt-tb" data-c="${c}"${busy?' disabled':''}>${bottle(c)}${r.pd[c]?'':'<small class="pt-c">−1 🧪</small>'}</button>`).join(''):`<span class="o-mt" style="margin:0">${r?'Все зелья на полке':'Все котлы сварены'}</span>`;
+  $o('#pm').textContent=msg||(P.done?'Все шесть котлов сварены, награды получены.':'Нажми на колбу: она встанет на полку (−1 зелье). Когда полка заполнена, зелье варится: верные колбы остаются, остальные разбиваются и возвращаются вниз.'+(P.n<1&&r&&r.set.some(c=>!r.pd[c])?' Зелий нет: получай их за уровни (1 за победу, 2 за победу без потери жизни).':''))}
  function place(c){const r=P.r;if(busy||!r||r.sl.includes(c))return;const i=r.sl.findIndex((x,j)=>x<0&&!r.lk[j]);if(i<0)return;
+  if(!r.pd[c]){if(P.n<1){toast('Нет зелий. Получай их за уровни');return}P.n--;r.pd[c]=1}
   r.sl[i]=c;tone(c);lq(c);local();render();if(r.sl.every(x=>x>=0))check()}
  function unplace(i){const r=P.r;if(busy||!r||r.lk[i]||r.sl[i]<0)return;r.sl[i]=-1;sfx.flip();local();render()}
  async function check(){
@@ -2348,15 +2353,13 @@ function openPot(){closeSheets();const o=document.createElement('div');o.id='oPo
  async function done(){
   const rw=givePotRew(P.b);P.b++;if(P.b>=6)P.done=true;P.r=null;savePot(P);syncPF();sfx.fan();
   const cd=$o('#pcd');cd.classList.remove('win');void cd.offsetWidth;cd.classList.add('win');lq(-1);busy=false;
-  render('Получилось! Награда: '+rw+(P.done?'. Событие завершено!':'. Можно варить следующий котёл.'))}
+  render('Получилось! Награда: '+rw+(P.done?'. Событие завершено!':'. Ставь колбы для следующего котла.'))}
  function rewards(){const m=document.createElement('div');m.className='pt-modal';
   m.innerHTML=`<div class="o-bar"><b style="padding:9px">Награды котлов</b><button class="x" style="margin-left:auto">Закрыть</button></div><div class="o-body">${PREWT.map((t,i)=>`<div class="o-row2${i===P.b&&!P.done?' cur':''}"><span><b>Котёл ${i+1}</b> · зелий нужно: ${SIZES[i]}<br><small>${PRIC[i]} ${t}</small></span><em>${i<P.b?'Получено':i===P.b&&!P.done?'Следующая':''}</em></div>`).join('')}</div>`;
   o.appendChild(m);m.querySelector('.x').onclick=()=>m.remove()}
  o.querySelector('.o-bar .x').onclick=()=>o.remove();
  o.addEventListener('click',e=>{const t=e.target.closest('[data-c]');if(t&&!t.disabled){place(+t.dataset.c);return}
   const sx=e.target.closest('[data-i]');if(sx&&!sx.disabled){unplace(+sx.dataset.i);return}if(e.target.closest('#pnx'))rewards()});
- $o('#pb').onclick=()=>{if(busy||P.r||P.done)return;const sz=szNow();if(P.n<sz){toast('Нужно зелий: '+sz);return}
-  const set=shuf([0,1,2,3,4]).slice(0,sz);P.n-=sz;P.r={set,sol:shuf(set.slice()),sl:set.map(()=>-1),lk:set.map(()=>false),a:0};savePot(P);sfx.flip();lq(-1);render()};
  render()}
 const potBtn=document.createElement('button');potBtn.id='oPotBtn';potBtn.type='button';potBtn.style.display='none';potBtn.innerHTML='<svg viewBox="0 0 220 180" width="44" height="36"><ellipse cx="110" cy="62" rx="78" ry="18" fill="#444"/><path d="M32 62c0 70 30 100 78 100s78-30 78-100z" fill="#2c2c3a"/><ellipse cx="110" cy="62" rx="70" ry="13" fill="#b07cff"/></svg><span></span>';document.body.appendChild(potBtn);potBtn.onclick=openPot;
 setInterval(()=>{const k=potKey(),show=!!k&&!!PF&&state==='menu'&&!$('overlay').hidden&&!$('scrMain').hidden&&!document.querySelector('#oPf,#oEvS,#oPot,#oAdm,#oReg,.o-anim');potBtn.style.display=show?'':'none';if(show){const P=pot();$$('span',potBtn).textContent=P.done?'Готово':'Зелий: '+P.n}},500);
