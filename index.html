@@ -588,6 +588,8 @@ async function rebuildAudio(){
     gA=A.currentTime;
   }finally{rebuilding=false}
 }
+window.__audioKick=()=>{try{if(window.__muUsed&&A){window.__muUsed=false;return rebuildAudio()}initAudio();if(A.state!=='running')A.resume().catch(()=>{})}catch(e){}};
+addEventListener('pointerdown',()=>{if(A&&!rebuilding&&A.state!=='running')A.resume().catch(()=>{})},{capture:true});
 function gameBeat(dt){
   gmb+=dt*rate/BEAT;
   if(!A)return gmb;
@@ -1632,7 +1634,7 @@ $('instNow').onclick=async()=>{if(!deferredPrompt)return;const p=deferredPrompt;
 $('goInstall').onclick=showInstall;
 
 /* ---------------- REMINDERS (only in the installed app on your own site) ---------------- */
-if(HOSTED&&'serviceWorker' in navigator)navigator.serviceWorker.register('sw.js?v=10',{updateViaCache:'none'}).then(r=>{r.update&&r.update()}).catch(()=>{});
+if(HOSTED&&'serviceWorker' in navigator)navigator.serviceWorker.register('sw.js?v=11',{updateViaCache:'none'}).then(r=>{r.update&&r.update()}).catch(()=>{});
 function notePlayed(){if(!HOSTED||!('caches' in window))return;caches.open('orbita-state').then(c=>c.put(new URL('__last-play',location.href).href,new Response(String(Date.now())))).catch(()=>{})}
 $('goRemind').onclick=async()=>{
   let perm='denied';try{perm=await Notification.requestPermission()}catch(e){}
@@ -1738,7 +1740,7 @@ const lbl=()=>mb2.textContent=muOn?'♪':'🔇';lbl();
 const tog=e=>{e.preventDefault();e.stopPropagation();muOn=!muOn;LS('o_mu',muOn?1:0);lbl();if(!muOn){mu.pause();mu.volume=0}};
 mb2.addEventListener('pointerdown',e=>e.stopPropagation());mb2.addEventListener('click',tog);
 addEventListener('pointerdown',()=>{unlocked=true},{once:true,capture:true});
-setInterval(()=>{const inMenu=state==='menu'&&!(typeof playing!=='undefined'&&playing)&&!document.hidden;
+setInterval(()=>{const inMenu=state==='menu'&&!window.__lobby&&!(typeof playing!=='undefined'&&playing)&&!document.hidden;
  const need=(abuse||!NYM)?'menu-music.m4a':'menu-newyear.m4a';if(need!==curMu){curMu=need;try{mu.pause()}catch(e){}mu.src=need;mu.volume=0;mu.load()}
  const want=(!!abuse||NYM)&&inMenu;mb2.style.display=want?'':'none';
  if(want&&muOn&&unlocked){if(mu.paused){window.__muUsed=true;mu.play().catch(()=>{})}mu.volume=Math.min(.65,mu.volume+.04)}
@@ -1802,7 +1804,7 @@ function panel(p,online){const isO=!online||ROLE==='owner',id=()=>now().toString
  const mins=()=>+q('#bd').value*60000,ask=(f)=>async()=>{try{need();await f()}catch(e){toast('Ошибка: '+e.message)}};
  {const sg=q('#rcs');sg.innerHTML=SONGS.map((x,i)=>`<option value="${i}">${esc(x.title)} · ${esc(x.by)}</option>`).join('');q('#rcd').innerHTML=DIFF.map((d,i)=>`<option value="${i}">${d.name}</option>`).join('');q('#rcd').value=String(save.diff);
   q('#rca').onchange=()=>{q('#rcn').style.display=q('#rca').value==='list'?'':'none'};
-  q('#rcg').onclick=ask(async()=>{const si=+sg.value,di=+q('#rcd').value,aud=q('#rca').value,dur=+q('#rcl').value*60000,id=rid(),t=SONGS[si].title,ts=now(),hn=PF?PF.nick:'Админ',host=PF?PF.uid:'';await ensureTok();
+  q('#rcg').onclick=ask(async()=>{window.__audioKick&&window.__audioKick();const si=+sg.value,di=+q('#rcd').value,aud=q('#rca').value,dur=+q('#rcl').value*60000,id=rid(),t=SONGS[si].title,ts=now(),hn=PF?PF.nick:'Админ',host=PF?PF.uid:'';await ensureTok();
    const rr=await fetch(U('/rooms/'+id,'',token),{method:'PUT',body:JSON.stringify({host,hn,si,di,t,ts:{'.sv':'timestamp'},w:dur,adm:1})});if(!rr.ok)throw new Error('комната не создана, обнови правила Firebase');const room=await rr.json();
    if(aud==='list'){const names=q('#rcn').value.split(/[\n,]+/).map(x=>x.trim()).filter(Boolean);let ok=0;const miss=[];for(const n of names){const u=await J(U('/nicks/'+nkEnc(n)));if(typeof u==='string'){await fetch(U('/invites/'+u+'/'+id,'',token),{method:'PUT',body:JSON.stringify({from:host,hn,t,di,ts})});ok++}else miss.push(n)}toast('Приглашено: '+ok+(miss.length?'. Не найдены: '+miss.join(', '):''))}
    else{await put('/race',{id,hn,host,t,di,aud,ts,until:ts+dur});toast('Состязание запущено')}
@@ -1895,7 +1897,8 @@ async function authCall(method,body){
   if(/INVALID_LOGIN_CREDENTIALS|INVALID_PASSWORD|EMAIL_NOT_FOUND/.test(m))throw new Error('Неверный ник или пароль');
   if(/TOO_MANY_ATTEMPTS/.test(m))throw new Error('Слишком много попыток. Подожди пару минут.');
   if(/WEAK_PASSWORD/.test(m))throw new Error('Пароль слишком простой: нужно минимум 6 символов.');
-  if(/OPERATION_NOT_ALLOWED|ADMIN_ONLY/.test(m))throw new Error('В Firebase не включён вход по Email/Password (см. README-ADMIN.txt).');
+  if(/ADMIN_ONLY/.test(m))throw new Error('Firebase запрещает регистрацию: Authentication → Settings → User actions → включи «Enable create (sign-up)». Код: '+m.slice(0,40));
+  if(/OPERATION_NOT_ALLOWED/.test(m))throw new Error('Firebase: вход по Email/Password выключен в проекте orbita-7601f. Код: '+m.slice(0,40));
   throw new Error('Ошибка входа: '+m.slice(0,60))}
  return j}
 let lostShown=false;
@@ -2235,7 +2238,7 @@ const _sm3=showMenu;showMenu=function(t,x,b,o){_sm3(t,x,b,o);const R=window.__ra
 async function raceFinal(R){for(let i=0;i<10&&!R.fin;i++)await sl(250);await racePoll();if(window.__race!==R)return;const l=rList(R.p),me=l.findIndex(x=>x.uid===PF.uid),el=$('ovText');if(!el)return;
  el.textContent+='\n\nСостязание «'+(R.t||'')+'»\n'+l.slice(0,3).map((x,i)=>(i+1)+' место: '+(x.n||'Игрок')+' · '+(x.sc||0)).join('\n')+(me>2?'\nТы на '+(me+1)+' месте: '+(l[me].sc||0):'')+'\nДругие игроки ещё могут присоединиться.'}
 function startRace(id,si,di,t){closeSheets();window.__race={id,si,di,uid:PF.uid,t:t||(SONGS[si]||{}).title,p:{},over:false,g:{}};raceDraw();racePoll();start({si,di})}
-async function joinRace(id){if(state!=='menu'){toast('Сначала закончи текущий уровень');return}if(window.__lobby){toast('Ты уже в комнате');return}
+async function joinRace(id){window.__audioKick&&window.__audioKick();if(state!=='menu'){toast('Сначала закончи текущий уровень');return}if(window.__lobby){toast('Ты уже в комнате');return}
  try{const t=await pAuth(),r=await J(U('/rooms/'+id,'',t));
   if(r&&r.error){toast(/ermission/i.test(r.error)?'Нет доступа к комнате. Владелец должен обновить правила Firebase':'Комната закрыта');return}
   if(!r||r.si==null){toast('Комната закрыта');return}
@@ -2268,7 +2271,7 @@ async function openLobby(id,r){
    if(Date.now()-L.hb>3000){L.hb=Date.now();fetch(U('/rooms/'+id+'/j/'+PF.uid,'',tk),{method:'PATCH',body:JSON.stringify({ts:{'.sv':'timestamp'}})}).catch(()=>{})}
    if(!L.st){const f=fresh().map(x=>x[0]);if(f.length>=2){const lead=f.includes(room.host)?room.host:f.slice().sort()[0];if(lead===PF.uid)setSt(20000)}}
   }catch(e){}finally{pb=false}};
- el.onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;
+ el.onclick=e=>{window.__audioKick&&window.__audioKick();const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;
   if(a==='x')leave();else if(a==='now'){if(fresh().length>=2)setSt(4000)}else if(a==='solo'){L.st=sv()+3000}};
  const tick=()=>{if(L.dead)return;const n=sv(),f=fresh(),big=$l('.lb-big'),stt=$l('.lb-s'),bn=$l('[data-a=now]'),bs=$l('[data-a=solo]');drawShips();
   if(L.st){const rem=L.st-n;if(rem<=0){if(!L.go){L.go=true;const R=L.r;leave(false);startRace(id,R.si,R.di,R.t)}return}
@@ -2293,7 +2296,7 @@ function raceSetup(host,friends){
  sg.onclick=e=>{const b=e.target.closest('[data-i]');if(b){si=+b.dataset.i;drawS()}};m.querySelector('.rc-d').onclick=e=>{const b=e.target.closest('[data-d]');if(b){di=+b.dataset.d;drawD()}};
  m.querySelector('.rc-q').oninput=e=>{q=e.target.value.trim().toLowerCase();drawS()};
  m.querySelector('.rt-x2').onclick=()=>m.remove();
- m.querySelector('.rc-go').onclick=async e=>{const btn=e.target;btn.disabled=true;er.textContent='';
+ m.querySelector('.rc-go').onclick=async e=>{window.__audioKick&&window.__audioKick();const btn=e.target;btn.disabled=true;er.textContent='';
   try{const id=rid(),t=SONGS[si].title,tk=await pAuth(),ts=now(),uids=[...m.querySelectorAll('.rc-fr input:checked')].map(x=>x.value);
    const r=await fetch(U('/rooms/'+id,'',tk),{method:'PUT',body:JSON.stringify({host:PF.uid,hn:PF.nick,si,di,t,ts:{'.sv':'timestamp'},w:3e5})});if(!r.ok)throw new Error('Не получилось создать комнату. Проверь правила Firebase (README-ADMIN.txt)');const room=await r.json();
    await Promise.all(uids.map(u=>fetch(U('/invites/'+u+'/'+id,'',tk),{method:'PUT',body:JSON.stringify({from:PF.uid,hn:PF.nick,t,di,ts})})));
