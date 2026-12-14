@@ -48,7 +48,33 @@
       "$r": {
         ".read": "auth != null",
         ".write": "auth != null && !data.exists()",
-        "p": { "$u": { ".write": "auth != null && auth.uid == $u" } }
+        "p": { "$u": { ".write": "auth != null && auth.uid == $u" } },
+        "j": { "$u": { ".write": "auth != null && auth.uid == $u" } },
+        "st": { ".write": "auth != null && !data.exists() && (root.child('rooms').child($r).child('host').val() == auth.uid || root.child('rooms').child($r).child('j').child(auth.uid).exists())" }
+      }
+    },
+    "tracks": {
+      ".read": "auth != null",
+      ".indexOn": ["created"],
+      "$t": { ".write": "auth != null && (newData.child('uid').val() == auth.uid || (data.child('uid').val() == auth.uid && !newData.exists()) || root.child('staff').child(auth.uid).exists() || auth.token.email == 'ooohomaimosa@gmail.com')" }
+    },
+    "tdata": {
+      "$t": {
+        ".read": "auth != null",
+        ".write": "auth != null && (root.child('tracks').child($t).child('uid').val() == auth.uid || root.child('staff').child(auth.uid).exists() || auth.token.email == 'ooohomaimosa@gmail.com')"
+      }
+    },
+    "bans": {
+      ".read": "auth != null && (auth.token.email == 'ooohomaimosa@gmail.com' || root.child('staff').child(auth.uid).exists())",
+      "$u": {
+        ".read": "auth != null && auth.uid == $u",
+        ".write": "auth != null && (auth.token.email == 'ooohomaimosa@gmail.com' || root.child('staff').child(auth.uid).exists())"
+      }
+    },
+    "kicks": {
+      "$u": {
+        ".read": "auth != null && auth.uid == $u",
+        ".write": "auth != null && (auth.token.email == 'ooohomaimosa@gmail.com' || root.child('staff').child(auth.uid).exists() || (auth.uid == $u && !newData.exists()))"
       }
     },
     "invites": {
@@ -110,3 +136,18 @@
   «Играть самому» запускает уровень и для админа. «Снять приглашение для всех» убирает баннер у тех, кто ещё не присоединился.
 - Во время уровня сверху показан топ-3 состязания, на итоговом экране ещё и место игрока. Очки: 10 за каждый бас и 100 за прохождение.
 - В состязании доступны только мелодии из медиатеки: чужие загруженные песни есть только на устройстве владельца.
+
+ВЕРСИЯ 10 (ОБЯЗАТЕЛЬНО ОБНОВИ ПРАВИЛА: узлы rooms/j, rooms/st, tracks, tdata, bans, kicks выше)
+- ПАРОЛИ: Firebase Console -> Build -> Authentication -> Sign-in method -> Email/Password -> Enable -> Save.
+  Anonymous тоже оставь включённым: на нём работают старые аккаунты без пароля.
+- Совместная игра теперь с лобби. Создатель комнаты ждёт игроков 5 минут (у админа можно выбрать 3/5/10/15). Когда кто-то заходит,
+  у всех идёт общий отсчёт 20 секунд (кнопка «Начать сейчас» у создателя: 4 секунды), потом все стартуют вместе. Опоздавшие не заходят.
+  Во время гонки видны корабли других игроков с никами. Если за время ожидания никто не пришёл, можно сыграть одному.
+  Раньше игроки получали «сессия закрыта» из-за того, что комнату читали без входа. Это исправлено, но нужны правила rooms из этого файла.
+- Музыка от игроков: хранится в Realtime Database (узлы tracks и tdata). Лимит одного трека примерно 7 МБ (около 3,5 минуты).
+  Бесплатная квота базы около 1 ГБ: это примерно 100-150 треков. Если место кончится, удали лишние треки (владелец и админы могут удалять).
+- Баны: панель админа -> «Баны и кик». Ник, срок (1 час, 1 день, 7, 30 дней, навсегда или свои часы) и причина. Игрок видит окно
+  «Вы заблокированы» с причиной и временем до разбана; в рейтинге он остаётся. «Кикнуть из игры» выводит игрока на главный экран с сообщением.
+  Проверка идёт раз в 15 секунд. Защита работает в приложении игрока: тот, кто умеет править код в браузере, может её обойти.
+- Событие с котлом теперь идёт 4 дня: пятница, суббота, воскресенье, понедельник.
+- Загрузи index.html и sw.js (кэш orbita-v10), menu-music.m4a и menu-newyear.m4a.
