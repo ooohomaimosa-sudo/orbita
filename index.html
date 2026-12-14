@@ -185,7 +185,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
     <h1 class="logo">Орбита</h1>
     <p>Лети по туннелю, лови басы в такт музыке, собирай монеты и прокачивай корабль.</p>
     <div class="menu">
-      <button class="big primary" id="goLib" type="button">Медиатека<small id="libCount">мелодии и 3 сложности</small></button>
+      <button class="big primary" id="goLib" type="button">Медиатека<small id="libCount">мелодии и 4 сложности</small></button>
       <button class="big" id="goOwn" type="button">Своя музыка<small>Песня или видео с телефона</small></button>
       <button class="big" id="goShop" type="button">Ангар<small>Улучшения и окраска корабля</small></button>
     </div>
@@ -852,9 +852,9 @@ function showCoins(){if(!pendingFly)shown=save.coins;$('walletVal').textContent=
 function bumpWallet(){const w=$('wallet');w.classList.remove('bump');void w.offsetWidth;w.classList.add('bump')}
 function addCoins(n){save.coins+=n;persist();pendingFly+=n} // saved right away; the wallet catches up when the coins fly in
 /* coins fly from the reward to the wallet along a curve, spinning, and the balance counts up as each one lands */
-function flyCoins(){
+function flyCoins(sr){
   const n=pendingFly;if(!n){showCoins();return Promise.resolve()}
-  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches,src=$('rewardCoin').getBoundingClientRect(),dst=$('walletCoin').getBoundingClientRect();
+  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches,src=sr||$('rewardCoin').getBoundingClientRect(),dst=$('walletCoin').getBoundingClientRect();
   $('wallet').hidden=false;
   if(reduce||!src.width){pendingFly=0;showCoins();bumpWallet();return Promise.resolve()}
   wake();
@@ -886,16 +886,16 @@ let collecting=false;
 function showMenu(title,text,btns,opts={}){
   $('ovTitle').textContent=title;$('ovText').textContent=text;$('spin').hidden=!opts.spin;
   $('reward').hidden=opts.reward==null;if(opts.reward!=null)$('rewardVal').textContent=`+${opts.reward}`;
-  if(opts.reward!=null)btns=btns.map(([t,fn,gh])=>[t,async()=>{if(collecting)return;collecting=true;$('btns').querySelectorAll('button').forEach(b=>b.disabled=true);try{await flyCoins()}finally{collecting=false}fn()},gh]);
+  if(opts.reward!=null)btns=[['Продолжить',()=>{if(collecting)return;collecting=true;$('btns').querySelectorAll('button').forEach(b=>b.disabled=true);setTimeout(()=>{collecting=false},900);goHome();setTimeout(()=>{window.__rewardSeq&&window.__rewardSeq()},350)}]];
   $('card').className='card'+(opts.win?' win':'');setBtns(btns);screen('card');
   setTimeout(()=>{const b=$('btns').querySelector('button');if(b)b.focus({preventScroll:true})},50);
 }
-function goHome(){if(state!=='menu'){state='menu';endBoost();stopMusic()}$('hud').hidden=true;map=genLevel(0,0);screen('scrMain')}
+function goHome(){window.__raceHome&&window.__raceHome();if(state!=='menu'){state='menu';endBoost();stopMusic()}$('hud').hidden=true;map=genLevel(0,0);screen('scrMain')}
 document.querySelectorAll('[data-home]').forEach(b=>b.onclick=goHome);
 $('goLib').onclick=()=>{renderLib();screen('scrLib')};
 $('goShop').onclick=()=>{renderShop();screen('scrShop')};
 $('goOwn').onclick=()=>pickFile();
-$('libCount').textContent=`${SONGS.length} мелодий · 3 сложности`;
+$('libCount').textContent=`${SONGS.length} мелодий · ${DIFF.length} сложности`;
 
 /* library */
 let dbCap=null,assetsCap=null,userCap=null,myId=null,isOwnerV=false,utracks=[],sharedState='loading';
@@ -1284,9 +1284,12 @@ async function deleteTrack(id){
 /* ---------------- PLAY ---------------- */
 // start({si,di}) for a library track, or start(customMap)
 async function start(arg){
+  if(window.__muStop)window.__muStop();
+  const mr=(window.__muUsed&&A)?rebuildAudio():null;window.__muUsed=false;
   if(arg&&arg.objs){map=arg;custom=arg}else{curSi=arg?arg.si:curSi;curDi=arg?arg.di:curDi;map=genLevel(curSi,curDi);custom=null}
   objs=map.objs.map(o=>Object.assign({},o));
   state='starting';notePlayed();
+  if(mr)await mr;
   await startMusic(map.song);await new Promise(r=>setTimeout(r,80));if(A&&A.state!=='running'){try{await waitMs(A.resume(),1200)}catch(e){}}clearTimeout(idleT);gStall=0;gStalled=false;gA=A?A.currentTime:0;
   pa=cam;tilt=0;gmb=mbAt(A.currentTime-latency());dist=prevDist=gmb*map.U;basses=0;maxLives=3+lvU('life');lives=maxLives;inv=1;
   shield=lvU('start')?1+lvU('shd'):0;magnetT=0;boost=false;parts=[];conf=[];waves=[];pops=[];edge=null;
@@ -1356,7 +1359,7 @@ function hit(){
   if(lives<=0)lose();
 }
 function lose(){
-  state='over';endBoost();stopMusic();failSound();
+  state='over';window.__raceEnd&&window.__raceEnd(false,basses);endBoost();stopMusic();failSound();
   const[x,y]=proj(pa,RP,ZP);burst(x,y,'#ffffff',30,260);
   const earned=Math.round(basses*.5*coinMul());addCoins(earned);
   const btns=[['Ещё раз',again],custom?['Другая музыка',pickFile,true]:['Медиатека',()=>{renderLib();screen('scrLib')},true],['Главная',goHome,true]];
@@ -1368,7 +1371,7 @@ function confetti(n,fromTop){for(let i=0;i<n;i++){
   else{const left=i%2===0,a=left?-Math.PI/2+.25+Math.random()*.5:-Math.PI/2-.25-Math.random()*.5,v=500+Math.random()*450;
     conf.push({x:left?0:W,y:H,vx:Math.cos(a)*v,vy:Math.sin(a)*v,rot:Math.random()*TAU,vr:(Math.random()-.5)*14,w:6+Math.random()*6,h:3+Math.random()*4,c:CONF_COL[i%6],life:6})}}}
 function win(){
-  state='won';endBoost();stopMusic();fanfare();confetti(140,false);confetti(90,true);
+  state='won';window.__raceEnd&&window.__raceEnd(true,basses);endBoost();stopMusic();fanfare();confetti(140,false);confetti(90,true);
   waves.push({x:cx,y:cy,r:0,life:1,col:'255,209,102'});
   const pct=map.total?basses/map.total:1,st=pct>=.8?3:pct>=.5?2:1,stars=`${'★'.repeat(st)}${'☆'.repeat(3-st)}`;
   const finish=Math.round(map.beats/8*DIFF[map.di].mul*st),earned=Math.round((basses+finish)*coinMul());addCoins(earned);
@@ -1393,7 +1396,7 @@ addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='Escape'){if(state=
 
 let kv=0,lastChips='';
 function update(dt){
-  clock+=dt;
+  clock+=dt;if(window.__raceTick&&state==='play')window.__raceTick(basses,map&&map.len?dist/map.len:0);
   for(const p of parts){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=.95;p.vy*=.95;p.life-=dt*1.2}parts=parts.filter(p=>p.life>0);
   for(const c of conf){c.vy+=420*dt;c.vx*=.985;c.vy=Math.min(c.vy,260);c.x+=c.vx*dt+Math.sin(clock*3+c.rot)*20*dt;c.y+=c.vy*dt;c.rot+=c.vr*dt;c.life-=dt}conf=conf.filter(c=>c.life>0&&c.y<H+30);
   for(const w of waves){w.r+=dt*900;w.life-=dt*1.6}waves=waves.filter(w=>w.life>0);
@@ -1617,7 +1620,7 @@ $('instNow').onclick=async()=>{if(!deferredPrompt)return;const p=deferredPrompt;
 $('goInstall').onclick=showInstall;
 
 /* ---------------- REMINDERS (only in the installed app on your own site) ---------------- */
-if(HOSTED&&'serviceWorker' in navigator)navigator.serviceWorker.register('sw.js?v=7',{updateViaCache:'none'}).then(r=>{r.update&&r.update()}).catch(()=>{});
+if(HOSTED&&'serviceWorker' in navigator)navigator.serviceWorker.register('sw.js?v=9',{updateViaCache:'none'}).then(r=>{r.update&&r.update()}).catch(()=>{});
 function notePlayed(){if(!HOSTED||!('caches' in window))return;caches.open('orbita-state').then(c=>c.put(new URL('__last-play',location.href).href,new Response(String(Date.now())))).catch(()=>{})}
 $('goRemind').onclick=async()=>{
   let perm='denied';try{perm=await Notification.requestPermission()}catch(e){}
@@ -1697,7 +1700,7 @@ function endAbuse(){abuse=null;boostMult=1;setIcon(null);document.title='Орб�
 /* ===== Иконка (вкладка / iOS). Иконку на домашнем экране ОС менять не даёт ===== */
 function setIcon(h){const up=u=>{for(const l of document.querySelectorAll('link[rel=icon],link[rel=apple-touch-icon]'))l.href=u};
  if(h===null){up(l0.i);return}const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=c.height=192;const x=c.getContext('2d');x.drawImage(im,0,0,192,192);
-  x.globalCompositeOperation='hue';x.fillStyle=`hsl(${h},90%,55%)`;x.fillRect(0,0,192,192);x.globalCompositeOperation='destination-in';x.drawImage(im,0,0,192,192);up(c.toDataURL())};im.src='icon-192.png'}
+  x.globalCompositeOperation='hue';x.fillStyle=`hsl(${h},90%,55%)`;x.fillRect(0,0,192,192);x.globalCompositeOperation='destination-in';x.drawImage(im,0,0,192,192);up(c.toDataURL())};im.src=l0.i}
 const l0={i:'icon-192.png'};
 
 /* ===== UI: баннер и тосты сверху ===== */
@@ -1716,15 +1719,16 @@ function top(txt,c,ms){const e=document.createElement('div');e.className='o-top'
 const banner=(t,c)=>top(t,c||'#8a5cff',9000),toast=t=>top(t,'#ffc857',5000);
 
 /* ===== Музыка главного экрана ===== */
-const mu=new Audio('menu-music.m4a');mu.loop=true;mu.preload='auto';mu.volume=0;let unlocked=false,muOn=LS('o_mu')!=='0';
+const NYM=(()=>{const d=new Date(),m=d.getMonth();return m===11||(m===0&&d.getDate()<=20)})();
+const mu=new Audio(NYM?'menu-newyear.m4a':'menu-music.m4a');window.__muStop=()=>{try{mu.pause();mu.volume=0}catch(e){}};mu.loop=true;mu.preload='auto';mu.volume=0;let unlocked=false,muOn=LS('o_mu')!=='0';
 const mb2=document.createElement('button');mb2.id='oMu';mb2.type='button';mb2.style.display='none';document.body.appendChild(mb2);
 const lbl=()=>mb2.textContent=muOn?'♪':'🔇';lbl();
 const tog=e=>{e.preventDefault();e.stopPropagation();muOn=!muOn;LS('o_mu',muOn?1:0);lbl();if(!muOn){mu.pause();mu.volume=0}};
 mb2.addEventListener('pointerdown',e=>e.stopPropagation());mb2.addEventListener('click',tog);
 addEventListener('pointerdown',()=>{unlocked=true},{once:true,capture:true});
 setInterval(()=>{const inMenu=state==='menu'&&!(typeof playing!=='undefined'&&playing)&&!document.hidden;
- const want=!!abuse&&inMenu;mb2.style.display=want?'':'none';
- if(want&&muOn&&unlocked){if(mu.paused)mu.play().catch(()=>{});mu.volume=Math.min(.8,mu.volume+.04)}
+ const want=(!!abuse||NYM)&&inMenu;mb2.style.display=want?'':'none';
+ if(want&&muOn&&unlocked){if(mu.paused){window.__muUsed=true;mu.play().catch(()=>{})}mu.volume=Math.min(.65,mu.volume+.04)}
  else if(!mu.paused){if(!inMenu||!muOn){mu.pause();mu.volume=0}else{mu.volume=Math.max(0,mu.volume-.05);if(mu.volume<=0)mu.pause()}}},100);
 
 /* ===== Firebase REST ===== */
@@ -1738,7 +1742,7 @@ function onLive(d){if(!d)return;const m=d.msg;if(m&&m.id&&LS('o_m')!=m.id&&now()
  const R=d.reload;if(R&&R.id&&String(R.id)!==LS('o_rl')){LS('o_rl',String(R.id));if(R.id>BOOT-30000)location.reload()}
  const pl=d.poll;if(pl&&pl.id&&LS('o_pl')!==pl.id&&PF)showPoll(pl);
  SCH=d.sched&&d.sched.at+d.sched.dur>now()?d.sched:null;
- applyBoost(d.boost);if(d.abuse)startAbuse(d.abuse)}
+ applyBoost(d.boost);if(d.abuse)startAbuse(d.abuse);if(d.race)onRace(d.race)}
 async function pull(){try{onLive(await(await fetch(db(''))).json())}catch(e){}}
 if(LIVE){pull();setInterval(pull,6000);try{const es=new EventSource(db(''));es.addEventListener('put',pull);es.addEventListener('patch',pull)}catch(e){}}
 
@@ -1779,8 +1783,18 @@ function panel(p,online){const isO=!online||ROLE==='owner',id=()=>now().toString
  ${[0,1,2,3,4,5].map(i=>`<div style="margin-bottom:10px"><input class="pn" maxlength="24" placeholder="Пазл ${i+1}: название и аватара"><small>Картинка пазла</small><input class="pf" type="file" accept="image/*"><small>Аватар (необязательно)</small><input class="pa" type="file" accept="image/*"></div>`).join('')}
  <input id="gn2" maxlength="24" placeholder="Главный приз: название 7-го аватара"><small>Картинка главного приза</small><input id="gf" type="file" accept="image/*"><small>Аватар главного приза (необязательно)</small><input id="gaf" type="file" accept="image/*">
  <button id="ev1">Опубликовать событие</button><button class="s" id="evl">Список событий</button><div id="evo"></div>`:''}
+ <h3>Состязание для игроков</h3><select id="rcs"></select><select id="rcd"></select><select id="rca"><option value="online">Кто сейчас в сети</option><option value="all">Все игроки (пока открыто)</option><option value="list">Выбрать игроков по никам</option></select><textarea id="rcn" rows="2" placeholder="Ники через запятую" style="display:none"></textarea><select id="rcl"><option value="15">Открыто 15 минут</option><option value="30" selected>Открыто 30 минут</option><option value="60">Открыто 1 час</option><option value="180">Открыто 3 часа</option></select><button id="rcg">Запустить состязание</button><button class="s" id="rcp" style="display:none">Играть самому</button><button class="s" id="rcx">Снять приглашение для всех</button>
  <h3>Сервис</h3><button class="d" id="cl">Очистить сообщение</button><button class="s" id="x">Закрыть</button>`);
  const mins=()=>+q('#bd').value*60000,ask=(f)=>async()=>{try{need();await f()}catch(e){toast('Ошибка: '+e.message)}};
+ {const sg=q('#rcs');sg.innerHTML=SONGS.map((x,i)=>`<option value="${i}">${esc(x.title)} · ${esc(x.by)}</option>`).join('');q('#rcd').innerHTML=DIFF.map((d,i)=>`<option value="${i}">${d.name}</option>`).join('');q('#rcd').value=String(save.diff);
+  q('#rca').onchange=()=>{q('#rcn').style.display=q('#rca').value==='list'?'':'none'};
+  q('#rcg').onclick=ask(async()=>{const si=+sg.value,di=+q('#rcd').value,aud=q('#rca').value,dur=+q('#rcl').value*60000,id=rid(),t=SONGS[si].title,ts=now(),hn=PF?PF.nick:'Админ',host=PF?PF.uid:'';await ensureTok();
+   const rr=await fetch(U('/rooms/'+id,'',token),{method:'PUT',body:JSON.stringify({host,hn,si,di,t,ts,until:ts+dur,adm:1})});if(!rr.ok)throw new Error('комната не создана, обнови правила Firebase');
+   if(aud==='list'){const names=q('#rcn').value.split(/[\n,]+/).map(x=>x.trim()).filter(Boolean);let ok=0;const miss=[];for(const n of names){const u=await J(U('/nicks/'+nkEnc(n)));if(typeof u==='string'){await fetch(U('/invites/'+u+'/'+id,'',token),{method:'PUT',body:JSON.stringify({from:host,hn,t,di,ts})});ok++}else miss.push(n)}toast('Приглашено: '+ok+(miss.length?'. Не найдены: '+miss.join(', '):''))}
+   else{await put('/race',{id,hn,host,t,di,aud,ts,until:ts+dur});toast('Состязание запущено')}
+   window.__lastRace={id,si,di};q('#rcp').style.display=''});
+  q('#rcp').onclick=()=>{const r=window.__lastRace;if(r){p.remove();rjAdd(r.id);startRace(r.id,r.si,r.di)}};
+  q('#rcx').onclick=ask(async()=>{await put('/race',null);toast('Приглашение снято')})}
  q('#ms').onclick=()=>{const t=q('#mt').value.trim();if(t)send('/msg',{id:id(),text:t,ts:now(),...sig()},'Отправлено')};
  q('#nb').onclick=()=>{const t=q('#nt').value||q('#nx').value.trim();if(t)send('/notice',{id:id(),text:t,ts:now()},'Оповещение отправлено')};
  q('#rl').onclick=()=>send('/reload',{id:now()},'Перезагрузка отправлена');
@@ -1867,8 +1881,8 @@ function sessionLost(){
  try{localStorage.removeItem('o_pa')}catch(e){}pTok=null;
  if(lostShown)return;lostShown=true;
  askProfile('login',PF&&PF.pw?PF.nick:'',PF&&PF.pw?'Вход устарел. Введи пароль, чтобы продолжить.':'Этот аккаунт был без пароля и больше недоступен. Создай новый аккаунт или войди в другой.')}
-async function syncPF(strict){if(!LIVE||!PF||PF.uid==='local')return;try{const t=await pAuth(),r=await fetch(U('/users/'+PF.uid,'',t),{method:'PATCH',body:JSON.stringify({nick:PF.nick,country:PF.country,av:PF.av,fr:PF.fr||0,pts:PF.pts,wk:PF.wk,lg:PF.lg,streak:PF.streak,last:PF.last,vip:PF.vip||0,em:PF.em,ts:now()})});if(!r.ok)throw new Error('Не удалось сохранить профиль на сервере')}catch(e){if(strict)throw e}}
-async function rollWeek(){const w=weekId();if(PF.wkId===w&&PF.lg)return;PF.wkId=w;PF.wk=0;let G=1;
+async function syncPF(strict){if(!LIVE||!PF||PF.uid==='local')return;try{const t=await pAuth(),r=await fetch(U('/users/'+PF.uid,'',t),{method:'PATCH',body:JSON.stringify({nick:PF.nick,country:PF.country,av:PF.av,fr:PF.fr||0,pts:PF.pts,wk:PF.wk,lg:PF.lg,streak:PF.streak,last:PF.last,vip:PF.vip||0,em:PF.em,plg:PF.plg,pwk:PF.pwk,ts:now()})});if(!r.ok)throw new Error('Не удалось сохранить профиль на сервере')}catch(e){if(strict)throw e}}
+async function rollWeek(){const w=weekId();if(PF.wkId===w&&PF.lg)return;if(PF.wkId&&PF.lg&&PF.wkId!==w){PF.pl={lg:PF.lg,w:PF.wk||0,id:PF.wkId};PF.plg=PF.lg;PF.pwk=PF.wk||0}PF.wkId=w;PF.wk=0;let G=1;
  if(LIVE){try{G=Math.max(1,Math.ceil(Object.keys(await J(U('/users','shallow=true'))||{}).length/25))}catch(e){}}
  let x=0;for(const c of String(PF.uid))x=(x*31+c.charCodeAt(0))>>>0;PF.lg=w+':'+(x%G);savePF()}
 async function register(nick,country,av,pw){
@@ -1914,11 +1928,11 @@ async function logout(){
  PF.t=now();savePF();try{await pushProg();await syncPF()}catch(e){}
  for(const k of['o_pf','o_pa','o_ev','o_pt','o_evc','o_b','orbita-v3'])try{localStorage.removeItem(k)}catch(e){}
  location.reload()}
-let giftsOn=false;function startGifts(){if(giftsOn)return;giftsOn=true;pollGifts();setInterval(pollGifts,30000)}
+let giftsOn=false;function startGifts(){if(giftsOn)return;giftsOn=true;pollGifts();setInterval(pollGifts,30000);pollFriends();setInterval(pollFriends,20000)}
 window.__onPersist=()=>{if(!LIVE||!PF||PF.uid==='local')return;clearTimeout(window.__pst);window.__pst=setTimeout(()=>{try{saveAll()}catch(e){}},3000)};
 function runDone(win,b,stars,flaw){if(!PF)return;const mul=(DIFF[map.di]||{}).mul||1,p=win?Math.round(b*1.5*mul)+stars*20:Math.round(b*.4*mul),d=dayKey();let nd=false;
  if(PF.last!==d){PF.streak=PF.last===yest()?PF.streak+1:1;PF.last=d;nd=true}
- PF.pts+=p;PF.wk+=p;PF.t=now();savePF();rollWeek().then(syncPF);evCheck(win,b,p,flaw);potEarn(win,flaw);worldWin(win);if(p>0)pendingPts+=p;if(nd)top('Серия дней: '+PF.streak,'#ff9b4a',3500)}
+ PF.pts+=p;PF.wk+=p;PF.t=now();savePF();rollWeek().then(syncPF).then(claimLeague);evCheck(win,b,p,flaw);potEarn(win,flaw);worldWin(win);if(p>0)pendingPts+=p;if(nd)top('Серия дней: '+PF.streak,'#ff9b4a',3500)}
 const _lose=lose;lose=function(){const b=basses;_lose();runDone(false,b,0,false)};
 const _win=win;win=function(){const b=basses,pc=map.total?b/map.total:1,fl=lives>=maxLives;_win();runDone(true,b,pc>=.8?3:pc>=.5?2:1,fl)};
 async function pollGifts(){if(!LIVE||!PF||PF.uid==='local')return;try{const t=await pAuth(),gf=await J(U('/gifts/'+PF.uid,'',t));if(!gf||typeof gf!=='object'||gf.error)return;
@@ -1987,11 +2001,11 @@ function askProfile(mode,pre,note){
 }
 function chip(){const b=document.getElementById('oAv');if(!b||!PF)return;const k=PF.av+'|'+(PF.fr||0);if(b.dataset.k!==k){b.dataset.k=k;b.innerHTML=avH(PF.av,46,PF.fr)}}
 const lbRow=(i,u,v,me)=>`<div class="o-row${me?' me':''}"><b>${i+1}</b>${avH(u.av,36,u.fr)}<span>${esc(u.nick)}${u.vip?' <i class="o-vip">VIP</i>':''}${rb(u.uid)}<small>${CTRY[u.country]||''}</small></span><em>${v}</em></div>`;
-function botsFor(lg,n){let s=0;for(const c of lg)s=(s*31+c.charCodeAt(0))>>>0;const r=()=>(s=(s*1664525+1013904223)>>>0)/4294967296,
+function botsFor(lg,n,full){let s=0;for(const c of lg)s=(s*31+c.charCodeAt(0))>>>0;const r=()=>(s=(s*1664525+1013904223)>>>0)/4294967296,
  N=['Nova','Orion','Lyra','Vega','Atlas','Zeta','Kai','Mira','Rigel','Juno','Sirius','Pulsar','Comet','Echo','Dax','Luna','Argo','Nyx','Titan','Apex','Cygnus','Hydra','Talos','Vesper','Kepler','Draco','Aster','Quark','Helix','Ion'],
- fr=Math.min(1,((Date.now()/864e5+3)%7)/7+.08);return Array.from({length:n},(_,i)=>({nick:N[(i*7+Math.floor(r()*30))%30]+Math.floor(r()*90+10),av:Math.floor(r()*24),wk:Math.round((80+r()*900)*fr)}))}
-function openPF(tab){$$('#oPf')&&$$('#oPf').remove();const o=document.createElement('div');o.id='oPf';o.className='o-sheet';
- o.innerHTML='<div class="o-bar"><button data-t="world">Мир</button><button data-t="ctry">Страна</button><button data-t="lg">Лига</button><button data-t="st">Серии</button><button data-t="pf">Я</button><button class="x">Закрыть</button></div><div class="o-body"></div>';document.body.appendChild(o);
+ fr=full?1:Math.min(1,((Date.now()/864e5+3)%7)/7+.08);return Array.from({length:n},(_,i)=>({nick:N[(i*7+Math.floor(r()*30))%30]+Math.floor(r()*90+10),av:Math.floor(r()*24),wk:Math.round((80+r()*900)*fr)}))}
+function openProf(){$$('#oPf')&&$$('#oPf').remove();const o=document.createElement('div');o.id='oPf';o.className='o-sheet';
+ o.innerHTML='<div class="o-bar"><b style="padding:9px;color:#fff">Профиль</b><button class="x">Закрыть</button></div><div class="o-body"></div>';document.body.appendChild(o);
  const body=$$('.o-body',o),Q=(f,v)=>'orderBy='+encodeURIComponent('"'+f+'"')+v,eq=v=>'&equalTo='+encodeURIComponent('"'+v+'"');
  async function load(t){o.querySelectorAll('[data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
   if(t==='pf'){const d=Math.max(0,Math.ceil((8-(((Date.now()/864e5+3)%7)+1))));body.innerHTML=`<div style="display:flex;gap:14px;align-items:center;margin-top:8px">${avH(PF.av,72,PF.fr)}<div><b style="font-size:20px">${esc(PF.nick)}</b>${PF.vip?' <i class="o-vip">VIP</i>':''}<small style="display:block;color:#9a8fc8">${CTRY[PF.country]||''}</small></div></div>
@@ -2005,13 +2019,216 @@ function openPF(tab){$$('#oPf')&&$$('#oPf').remove();const o=document.createElem
    if(t==='lg'){rows=vals(await J(U('/users',Q('lg',eq(PF.lg))))||{}).map(u=>[u,u.wk||0]);const n=Math.max(0,30-rows.length);rows=rows.concat(botsFor(PF.lg,n).map(u=>[u,u.wk]));note='Недельная лига · '+rows.length+' игроков'}
    rows.sort((a,b)=>b[1]-a[1]);rows=rows.slice(0,50);body.innerHTML=(note?`<p class="o-mt">${esc(note)}</p>`:'')+(rows.length?rows.map(([u,v],i)=>lbRow(i,u,v,me(u))).join(''):'<p class="o-mt">Пока никого нет</p>')}
   catch(e){body.innerHTML='<p class="o-mt">Не удалось загрузить: '+esc(e.message)+'</p>'}}
- o.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>load(b.dataset.t));$$('.x',o).onclick=()=>{o.remove();chip()};load(tab||'pf')}
-if(!PF)askProfile();else{chip();rollWeek().then(syncPF);startGifts();if(LIVE&&PF.uid!=='local'){setTimeout(()=>{if(PF&&LIVE)saveAll()},5000);if(!PF.pw)setTimeout(()=>top('Задай пароль: Профиль → Задать пароль. Иначе аккаунт пропадёт, если игра слетит.','#ff9b4a',12000),3500)}}
+ o.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>load(b.dataset.t));$$('.x',o).onclick=()=>{o.remove();chip()};window.__reProf=()=>load('pf');load('pf')}
+function openPF(tab){return !tab||tab==='pf'?openProf():openRating(tab)}
+
+/* ===== Рейтинг: лига, друзья, игроки ===== */
+const QS=(f,v)=>'orderBy='+encodeURIComponent('"'+f+'"')+v,EQ=v=>'&equalTo='+encodeURIComponent('"'+v+'"');
+const LGR=[{c:2000,life:2,x2:2,shield:2,magnet:2},{c:1200,life:1,x2:1,shield:1,magnet:1},{c:800,x2:1,shield:1,magnet:1},{c:400,shield:1,magnet:1},{c:300,shield:1},{c:250,magnet:1},{c:200},{c:150},{c:120},{c:100}];
+const lgrTxt=r=>[r.c+' монет',r.life&&(r.life>1?r.life+' жизни':'жизнь'),r.x2&&(r.x2>1?'×2 '+r.x2+' раза':'монеты ×2'),r.shield&&(r.shield>1?'щит ×'+r.shield:'щит'),r.magnet&&(r.magnet>1?'магнит ×'+r.magnet:'магнит')].filter(Boolean).join(', ');
+const lgrIc=i=>i===0?'🏆':i===1?'🥈':i===2?'🥉':i<5?'🎁':'🪙';
+function lgrGive(r){PF.inv=PF.inv||{};addDirect(r.c);for(const k of['life','x2','shield','magnet'])if(r[k])PF.inv[k]=(PF.inv[k]||0)+r[k]}
+const weekLeft=()=>{const d=new Date(),t=new Date(d);t.setHours(0,0,0,0);t.setDate(t.getDate()+(7-((d.getDay()+6)%7)));const ms=t-d,m=Math.floor(ms/60000),h=Math.floor(m/60),dd=Math.floor(h/24);return dd>0?dd+'д '+(h%24)+'ч':h+'ч '+(m%60)+'м'};
+async function claimLeague(){
+ if(!LIVE||!PF||PF.uid==='local'||!PF.pl||PF.pl.done)return;const pl=PF.pl;
+ try{
+  const rows={};for(const f of['lg','plg']){const r=await J(U('/users',QS(f,EQ(pl.lg))));if(r&&!r.error)Object.assign(rows,r)}
+  const others=vals(rows).filter(u=>u.uid!==PF.uid).map(u=>u.lg===pl.lg?+u.wk||0:+u.pwk||0);
+  const bots=botsFor(pl.lg,Math.max(0,30-others.length-1),true).map(b=>b.wk);
+  const rank=1+others.concat(bots).filter(v=>v>pl.w).length;
+  PF.pl.done=1;
+  if(pl.w>0&&rank<=10){const rw=LGR[rank-1];lgrGive(rw);saveAll();leagueCard(rank,rw)}
+  else{saveAll();if(pl.w>0)top('Итоги лиги: '+rank+' место. Награды дают за места с 1 по 10.','#8a5cff',7000)}
+ }catch(e){}}
+function leagueCard(rank,rw){const m=document.createElement('div');m.className='rt-pm';m.innerHTML=`<div class="rt-card" style="text-align:center"><div style="font-size:70px">${lgrIc(rank-1)}</div><h3 style="margin:4px 0">Итоги недели: ${rank} место</h3><p style="margin:8px 0 14px">Награда: ${esc(lgrTxt(rw))}</p><button class="rt-btn" type="button">Забрать</button></div>`;document.body.appendChild(m);
+ sfx.fan();m.querySelector('button').onclick=()=>{const r=m.querySelector('.rt-card').getBoundingClientRect();sparkle(r.left+r.width/2,r.top+60,20);m.remove()}}
+const rtRow=(i,u,v,me,xtra)=>`<button type="button" class="rt-row${me?' me':''}" data-i="${i}"><b class="rt-n">${i+1}</b>${avH(u.av,40,u.fr)}<span class="rt-nm">${esc(u.nick)}${u.vip?' <i class="o-vip">VIP</i>':''}${rb(u.uid)}<small>${CTRY[u.country]||''}</small></span>${xtra||''}<span class="rt-pt"><small>Очки</small><em>${v}</em></span></button>`;
+const chestSvg=(a,b)=>`<svg viewBox="0 0 48 40" width="44" height="36"><rect x="4" y="17" width="40" height="21" rx="4" fill="${b}"/><path d="M4 19a20 15 0 0 1 40 0z" fill="${a}"/><rect x="4" y="17" width="40" height="4" fill="rgba(255,255,255,.35)"/><rect x="19" y="21" width="10" height="11" rx="2" fill="#ffe27a" stroke="#a66a00" stroke-width="1"/></svg>`;
+function podium(rows){const cfg=[{h:104,a:'#ff6a6a',b:'#c92a2a',m:'linear-gradient(#ffe27a,#e8a400)'},{h:76,a:'#a28bff',b:'#5a3fd0',m:'linear-gradient(#e6ecff,#8d9bd1)'},{h:60,a:'#4fd08a',b:'#1f8f55',m:'linear-gradient(#ffc08a,#c06a28)'}];
+ return '<div class="rt-pod">'+[1,0,2].map(k=>{const r=rows[k],c=cfg[k];if(!r)return '<div class="rt-pc"></div>';const [u,v]=r;
+  return `<button type="button" class="rt-pc${u.uid===PF.uid?' me':''}" data-i="${k}"><div class="rt-pa">${avH(u.av,k===0?62:50,u.fr)}</div><div class="rt-pn">${esc(u.nick)}</div><div class="rt-ped" style="height:${c.h}px"><span class="rt-med" style="background:${c.m}">${k+1}</span>${chestSvg(c.a,c.b)}<small>★ ${v}</small></div></button>`}).join('')+'</div>'}
+async function frState(uid){const t=await pAuth(),me=PF.uid;
+ const [a,b,c]=await Promise.all([J(U('/friends/'+me+'/'+uid,'',t)),J(U('/freq/'+uid+'/'+me,'',t)),J(U('/freq/'+me+'/'+uid,'',t))]);
+ if(a&&a.error)throw new Error('Друзья заработают после обновления правил Firebase (см. README-ADMIN.txt)');
+ return a?'friend':b?'sent':c?'incoming':'none'}
+async function frCall(m,path,body){const t=await pAuth(),r=await fetch(U(path,'',t),{method:m,body:body===undefined?undefined:JSON.stringify(body)});if(!r.ok)throw new Error('Не получилось. Проверь, что правила Firebase обновлены (README-ADMIN.txt)')}
+const frSend=uid=>frCall('PUT','/freq/'+uid+'/'+PF.uid,{nick:PF.nick,ts:now()});
+const frCancel=uid=>frCall('DELETE','/freq/'+uid+'/'+PF.uid);
+const frDecline=uid=>frCall('DELETE','/freq/'+PF.uid+'/'+uid);
+async function frAccept(uid){await frCall('PUT','/friends/'+PF.uid+'/'+uid,1);await frCall('PUT','/friends/'+uid+'/'+PF.uid,1);await frCall('DELETE','/freq/'+PF.uid+'/'+uid)}
+async function frRemove(uid){await frCall('DELETE','/friends/'+PF.uid+'/'+uid);try{await frCall('DELETE','/friends/'+uid+'/'+PF.uid)}catch(e){}}
+let seenReq={};
+async function pollFriends(){if(!LIVE||!PF||PF.uid==='local')return;try{const t=await pAuth(),rq=await J(U('/freq/'+PF.uid,'',t));let nI=0;
+ try{const iv=await J(U('/invites/'+PF.uid,'',t));if(iv&&!iv.error)for(const [k,v] of Object.entries(iv)){if(v&&v.ts>now()-36e5&&!RJ().includes(k)){nI++;showInvite({id:k,...v})}}}catch(e){}
+ if(!rq||rq.error){window.__frN=nI;return}
+ const ks=Object.keys(rq);window.__frN=ks.length+nI;for(const k of ks)if(!seenReq[k]){seenReq[k]=1;top('Запрос в друзья: '+((rq[k]||{}).nick||'игрок'),'#4aa8ff',6000)}}catch(e){}}
+function showPlayer(u,after){
+ const host=document.getElementById('oRt')||document.body,m=document.createElement('div');m.className='rt-pm';
+ const me=u.uid&&u.uid===PF.uid,real=!!u.uid&&!u.bot;
+ m.innerHTML=`<div class="rt-card"><button class="rt-x2" type="button">✕</button><div style="display:flex;gap:14px;align-items:center">${avH(u.av,76,u.fr)}<div style="min-width:0"><b style="font-size:21px;word-break:break-word">${esc(u.nick)}</b>${u.vip?' <i class="o-vip">VIP</i>':''}${rb(u.uid)}<small style="display:block;opacity:.75">${CTRY[u.country]||''}</small></div></div>
+ <div class="rt-st"><div><b>${u.pts||0}</b><small>очков всего</small></div><div><b>${u.wk||0}</b><small>за неделю</small></div><div><b>${liveStreak(u)}</b><small>дней подряд</small></div></div><div class="rt-act"></div><div class="rt-er"></div></div>`;
+ host.appendChild(m);const act=m.querySelector('.rt-act'),er=m.querySelector('.rt-er'),close=()=>{m.remove();after&&after()};
+ m.querySelector('.rt-x2').onclick=close;m.onclick=e=>{if(e.target===m)close()};
+ if(!real||me||!LIVE||PF.uid==='local')return;
+ const draw=async st=>{act.innerHTML=st==='friend'?'<button class="rt-btn ghost" data-a="rm">Удалить из друзей</button><span class="rt-ok">✓ В друзьях</span>':st==='sent'?'<span class="rt-ok">Запрос отправлен</span><button class="rt-btn ghost" data-a="cancel">Отменить</button>':st==='incoming'?'<button class="rt-btn" data-a="ok">Принять запрос</button><button class="rt-btn ghost" data-a="no">Отклонить</button>':'<button class="rt-btn" data-a="add">Добавить в друзья</button>';
+  act.querySelectorAll('[data-a]').forEach(b=>b.onclick=async()=>{b.disabled=true;er.textContent='';try{const a=b.dataset.a;
+   if(a==='add'){await frSend(u.uid);sfx.ding();draw('sent')}else if(a==='cancel'){await frCancel(u.uid);draw('none')}
+   else if(a==='ok'){await frAccept(u.uid);sfx.fan();draw('friend');pollFriends()}else if(a==='no'){await frDecline(u.uid);draw('none');pollFriends()}
+   else if(a==='rm'){await frRemove(u.uid);draw('none')}}catch(e){er.textContent=e.message;b.disabled=false}})};
+ act.innerHTML='<span class="rt-ok">Загрузка…</span>';frState(u.uid).then(draw).catch(e=>{act.innerHTML='';er.textContent=e.message})}
+function openRating(tab){closeSheets();const o=document.createElement('div');o.id='oRt';o.className='o-sheet';
+ o.innerHTML='<div class="rt-head"><div class="rt-title">Рейтинг</div><button class="rt-x" type="button">✕</button></div><div class="rt-tabs"><button data-t="lg" type="button">Лига<i class="rt-time"></i></button><button data-t="fr" type="button">Друзья<i class="rt-dot"></i></button><button data-t="pl" type="button">Игроки</button></div><div class="rt-body"></div>';
+ document.body.appendChild(o);const body=o.querySelector('.rt-body');let cur='lg',sub='w',fsub='w',rows=[],tick=setInterval(()=>{if(!o.isConnected){clearInterval(tick);return}const t=o.querySelector('.rt-time');if(t)t.textContent=weekLeft();const d=o.querySelector('.rt-dot');if(d)d.style.display=window.__frN?'block':'none'},1000);
+ o.querySelector('.rt-time').textContent=weekLeft();
+ o.querySelector('.rt-x').onclick=()=>{o.remove();chip()};
+ const pick=i=>{const r=rows[i];if(r)showPlayer(r[0])};
+ const bindRows=()=>body.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>pick(+b.dataset.i));
+ const empty=t=>`<div class="rt-panel"><p class="o-mt" style="color:#fff">${esc(t)}</p></div>`;
+ async function load(t){cur=t;o.querySelectorAll('.rt-tabs [data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
+  if(!LIVE){body.innerHTML=empty('Рейтинги заработают после подключения Firebase.');return}
+  body.innerHTML=empty('Загрузка…');
+  try{try{STAFF=await J(U('/staff'))||{}}catch(x){}
+   if(t==='lg'){let list=vals(await J(U('/users',QS('lg',EQ(PF.lg))))||{}).map(u=>[u,+u.wk||0]);
+    if(!list.some(r=>r[0].uid===PF.uid))list.push([{...PF,uid:PF.uid},PF.wk||0]);
+    list=list.concat(botsFor(PF.lg,Math.max(0,30-list.length)).map(u=>[{...u,bot:1},u.wk]));
+    list.sort((a,b)=>b[1]-a[1]);rows=list.slice(0,50);
+    body.innerHTML=`<div class="rt-ribbon"><button class="rt-i" type="button">i</button><b>Лига недели</b><small>${list.length} игроков</small></div>${podium(rows)}<div class="rt-panel rt-list">${rows.slice(3).map((r,k)=>{const i=k+3;return rtRow(i,r[0],r[1],r[0].uid===PF.uid,i<10?`<span class="rt-rw">${lgrIc(i)}</span>`:'')}).join('')||'<p class="o-mt" style="color:#fff">Пока только трое</p>'}</div>`;
+    body.querySelector('.rt-i').onclick=rewardsInfo;bindRows();const me=body.querySelector('.rt-row.me');if(me)me.scrollIntoView({block:'center'})}
+   else if(t==='pl'){const url=sub==='w'?U('/users',QS('pts','&limitToLast=50')):U('/users',QS('country',EQ(PF.country)));
+    let list=vals(await J(url)||{}).map(u=>[u,+u.pts||0]);list.sort((a,b)=>b[1]-a[1]);rows=list.slice(0,50);
+    body.innerHTML=`<div class="rt-seg"><button data-s="w" class="${sub==='w'?'on':''}" type="button">Мир</button><button data-s="c" class="${sub==='c'?'on':''}" type="button">Страна</button></div><div class="rt-panel rt-list">${rows.map((r,i)=>rtRow(i,r[0],r[1],r[0].uid===PF.uid)).join('')||'<p class="o-mt" style="color:#fff">Пока никого нет</p>'}</div>`;
+    body.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{sub=b.dataset.s;load('pl')});bindRows()}
+   else{await loadFriends()}}
+  catch(e){body.innerHTML=empty('Не удалось загрузить: '+e.message)}}
+ function rewardsInfo(){const m=document.createElement('div');m.className='rt-pm';m.innerHTML=`<div class="rt-card"><button class="rt-x2" type="button">✕</button><h3 style="margin:0 0 4px">Награды лиги</h3><p style="margin:0 0 10px;font-size:13px;opacity:.8">В конце недели лучшие десять игроков лиги получают награды.</p>${LGR.map((r,i)=>`<div class="rt-rr"><b>${lgrIc(i)} ${i+1} место</b><span>${esc(lgrTxt(r))}</span></div>`).join('')}</div>`;o.appendChild(m);m.querySelector('.rt-x2').onclick=()=>m.remove();m.onclick=e=>{if(e.target===m)m.remove()}}
+ async function loadFriends(){
+  const t=await pAuth(),me=PF.uid;
+  const [fr,rq]=await Promise.all([J(U('/friends/'+me,'',t)),J(U('/freq/'+me,'',t))]);
+  if(fr&&fr.error){body.innerHTML=empty('Друзья заработают после обновления правил Firebase (см. README-ADMIN.txt).');return}
+  const ids=Object.keys(fr||{}).filter(k=>fr[k]),rids=Object.keys(rq&&!rq.error?rq:{});window.__frN=rids.length;
+  const get=async id=>{try{const u=await J(U('/users/'+id));return u&&!u.error?{...u,uid:id}:null}catch(e){return null}};
+  const [fu,ru]=await Promise.all([Promise.all(ids.map(get)),Promise.all(rids.map(get))]);
+  let ivs=[];try{const iv=await J(U('/invites/'+me,'',t));if(iv&&!iv.error)ivs=Object.entries(iv).filter(([k,v])=>v&&v.ts>now()-36e5&&!RJ().includes(k))}catch(e){}
+  let list=fu.filter(Boolean).map(u=>[u,fsub==='w'?(u.lg===PF.lg?+u.wk||0:0):+u.pts||0]);list.push([{...PF,uid:me},fsub==='w'?PF.wk||0:PF.pts||0]);list.sort((a,b)=>b[1]-a[1]);rows=list;
+  const reqH=ru.filter(Boolean).map(u=>`<div class="rt-rq" data-r="${u.uid}">${avH(u.av,38,u.fr)}<span class="rt-nm">${esc(u.nick)}<small>хочет дружить</small></span><button class="rt-btn sm" data-a="ok" type="button">Принять</button><button class="rt-btn sm ghost" data-a="no" type="button">✕</button></div>`).join('');
+  body.innerHTML=`<div class="rt-add"><input id="rtn" maxlength="16" placeholder="Найти игрока по нику" autocapitalize="none" spellcheck="false"><button class="rt-btn sm" id="rtg" type="button">Найти</button></div><div class="rt-er" id="rte"></div><button class="rt-btn" id="rtrace" type="button" style="width:100%;margin:2px 0 8px">🎮 Играть вместе</button>${ivs.length?`<div class="rt-panel" style="margin-bottom:8px"><b class="rt-h">Приглашения сыграть</b>${ivs.map(([k,v])=>`<div class="rt-rq"><span class="rt-nm">${esc(v.hn||'Игрок')}<small>${esc(v.t||'')}${v.di!=null&&DIFF[v.di]?' · '+DIFF[v.di].name:''}</small></span><button class="rt-btn sm" data-j="${k}" type="button">Играть</button></div>`).join('')}</div>`:''}${reqH?`<div class="rt-panel" style="margin-bottom:8px"><b class="rt-h">Запросы в друзья</b>${reqH}</div>`:''}
+   <div class="rt-seg"><button data-s="w" class="${fsub==='w'?'on':''}" type="button">Неделя</button><button data-s="a" class="${fsub==='a'?'on':''}" type="button">Всего</button></div>
+   <div class="rt-panel rt-list">${list.length>1?list.map((r,i)=>rtRow(i,r[0],r[1],r[0].uid===me)).join(''):'<p class="o-mt" style="color:#fff">Друзей пока нет. Нажми на игрока в рейтинге и отправь запрос.</p>'}</div>`;
+  bindRows();body.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{fsub=b.dataset.s;load('fr')});
+  body.querySelector('#rtrace').onclick=()=>raceSetup(o,fu.filter(Boolean));body.querySelectorAll('[data-j]').forEach(b=>b.onclick=()=>joinRace(b.dataset.j));
+  body.querySelectorAll('.rt-rq [data-a]').forEach(b=>b.onclick=async()=>{const id=b.closest('[data-r]').dataset.r;b.disabled=true;try{b.dataset.a==='ok'?(await frAccept(id),sfx.fan()):await frDecline(id);load('fr')}catch(e){body.querySelector('#rte').textContent=e.message;b.disabled=false}});
+  const find=async()=>{const er=body.querySelector('#rte'),n=body.querySelector('#rtn').value.trim();if(!n)return;er.textContent='Ищу…';
+   try{const uid=await J(U('/nicks/'+nkEnc(n)));if(!uid||typeof uid!=='string'){er.textContent='Игрок с таким ником не найден';return}if(uid===me){er.textContent='Это ты';return}
+    const u=await get(uid);if(!u){er.textContent='Профиль не найден';return}er.textContent='';showPlayer(u,()=>load('fr'))}catch(e){er.textContent='Не получилось найти'}};
+  body.querySelector('#rtg').onclick=find;body.querySelector('#rtn').addEventListener('keydown',e=>{if(e.key==='Enter')find()})}
+ o.querySelectorAll('.rt-tabs [data-t]').forEach(b=>b.onclick=()=>load(b.dataset.t));
+ load(tab==='fr'||tab==='pl'?tab:'lg')}
+const st7=document.createElement('style');st7.textContent=`
+#oRt{background:linear-gradient(180deg,#5a3aae 0%,#3a2392 45%,#1c1050 100%);font-family:ui-rounded,'Arial Rounded MT Bold','Trebuchet MS',system-ui,sans-serif;color:#fff;z-index:260}
+#oRt *{box-sizing:border-box}
+.rt-head{display:flex;align-items:center;gap:10px;padding:12px 12px 4px}
+.rt-title{flex:1;text-align:center;padding:8px 0;border-radius:16px;border:3px solid #ffd54a;background:linear-gradient(#ff3d8b,#c4155e);color:#ffd54a;font:900 26px ui-rounded,system-ui;text-shadow:0 3px 0 #7a0a3a;box-shadow:0 4px 0 #8b1043}
+.rt-x{flex:none;width:44px;height:44px;border-radius:50%;border:3px solid #fff;background:radial-gradient(circle at 40% 30%,#ff7a7a,#d11a2a);color:#fff;font:900 20px system-ui;box-shadow:0 3px 0 #7d0a18}
+.rt-tabs{display:flex;gap:3px;margin:20px 12px 8px;padding:4px;border-radius:16px;background:#b4592f;border:3px solid #8e3f1c}
+.rt-tabs button{flex:1;position:relative;padding:11px 2px;border:0;border-radius:11px;background:#e58b55;color:#fff;font:900 17px ui-rounded,system-ui;text-shadow:0 2px 0 #7a3a16}
+.rt-tabs button.on{background:linear-gradient(#ffd24a,#f59a00);text-shadow:0 2px 0 #9b5a00}
+.rt-time{position:absolute;top:-22px;left:50%;transform:translateX(-50%);padding:2px 10px;border-radius:12px;background:#d5122e;border:2px solid #ffd54a;font:900 12px system-ui;white-space:nowrap;font-style:normal;display:none}.rt-tabs button.on .rt-time{display:block}
+.rt-dot{display:none;position:absolute;right:8px;top:6px;width:11px;height:11px;border-radius:50%;background:#ff2d4d;border:2px solid #fff;font-style:normal}
+.rt-body{flex:1;display:flex;flex-direction:column;min-height:0;padding:0 12px calc(86px + env(safe-area-inset-bottom,0px))}
+.rt-ribbon{display:flex;align-items:center;gap:10px;padding:7px 12px;border-radius:12px;background:linear-gradient(#35b6ff,#0f86d8);box-shadow:0 3px 0 #0a5fa0;margin-bottom:4px}
+.rt-ribbon b{flex:1;text-align:center;font:900 20px ui-rounded,system-ui;text-shadow:0 2px 0 #0a5fa0}.rt-ribbon small{font-size:11px;opacity:.9}
+.rt-i{width:28px;height:28px;border-radius:50%;border:2px solid #fff;background:#2a9df5;color:#fff;font:900 16px serif;font-style:italic}
+.rt-pod{display:flex;align-items:flex-end;justify-content:center;gap:6px;padding:8px 0 0;flex:none}
+.rt-pc{flex:1;max-width:126px;border:0;background:none;color:#fff;font:inherit;padding:0}
+.rt-pa{display:flex;justify-content:center;animation:o-float 3s ease-in-out infinite}
+.rt-pn{margin:3px 0 4px;font:900 14px ui-rounded,system-ui;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 2px 0 rgba(0,0,0,.4)}
+.rt-pc.me .rt-pn{color:#7ff0ff}
+.rt-ped{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:0;padding-top:4px;border-radius:12px 12px 0 0;background:linear-gradient(#fff4e0,#f0cfa0);color:#8a2c0e}
+.rt-ped small{font:900 12px system-ui;margin-top:auto;padding-bottom:4px}
+.rt-med{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font:900 15px system-ui;color:#fff;text-shadow:0 1px 2px #0006;border:2px solid #fff8;margin-bottom:-4px}
+.rt-panel{margin-top:6px;padding:8px;border-radius:18px;background:#cf6a37;border:3px solid #9a4620;box-shadow:inset 0 0 0 3px #e08650}
+.rt-list{flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch}
+.rt-row{display:flex;align-items:center;gap:9px;width:100%;text-align:left;padding:7px 10px;margin-bottom:7px;border:0;border-radius:16px;background:#fbe8c9;color:#8a2c0e;box-shadow:0 3px 0 #d9b98a;font:inherit}
+.rt-row.me{background:linear-gradient(#78e6ff,#35c5f5);color:#05405c;box-shadow:0 3px 0 #1c93be}
+.rt-n{flex:none;width:28px;text-align:center;font:900 22px ui-rounded,system-ui;color:#b0481f}.rt-row.me .rt-n{color:#05405c}
+.rt-nm{flex:1;min-width:0;font:900 16px ui-rounded,system-ui;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rt-nm small,.rt-pt small{display:block;font:700 11px system-ui;opacity:.7}
+.rt-pt{flex:none;text-align:right}.rt-pt em{font:900 21px ui-rounded,system-ui;font-style:normal}
+.rt-rw{flex:none;font-size:20px}
+.rt-seg{display:flex;margin-top:4px;border-radius:14px;overflow:hidden;border:3px solid #9a4620;background:#e58b55}
+.rt-seg button{flex:1;padding:11px;border:0;background:#e58b55;color:#fff;font:900 17px ui-rounded,system-ui;text-shadow:0 2px 0 #7a3a16}.rt-seg button.on{background:linear-gradient(#35b6ff,#0f86d8);text-shadow:0 2px 0 #0a5fa0}
+.rt-add{display:flex;gap:8px;margin-bottom:4px}.rt-add input{flex:1;min-width:0;padding:11px 12px;border-radius:12px;border:3px solid #9a4620;background:#fbe8c9;color:#8a2c0e;font:800 15px system-ui}
+.rt-btn{padding:12px 18px;border:0;border-radius:14px;background:linear-gradient(#58e08a,#1fa856);color:#fff;font:900 16px ui-rounded,system-ui;text-shadow:0 2px 0 #0f6a35;box-shadow:0 3px 0 #0f6a35}.rt-btn.sm{padding:9px 12px;font-size:14px}.rt-btn.ghost{background:linear-gradient(#c9b9ff,#8d73e8);box-shadow:0 3px 0 #5a43b5;text-shadow:0 2px 0 #4a3499}.rt-btn:disabled{opacity:.6}
+.rt-er{min-height:18px;color:#ffb3c4;font:700 13px system-ui;text-align:center;margin:3px 0}
+.rt-h{display:block;margin:0 0 6px;font:900 14px ui-rounded,system-ui;text-shadow:0 2px 0 #7a3a16}
+.rt-rq{display:flex;align-items:center;gap:8px;padding:6px 8px;margin-bottom:6px;border-radius:14px;background:#fbe8c9;color:#8a2c0e}
+.rt-pm{position:fixed;inset:0;z-index:600;background:rgba(5,3,20,.72);display:flex;align-items:center;justify-content:center;padding:18px;animation:o-rise .25s}#oRt .rt-pm{position:absolute}
+.rt-card{position:relative;width:min(380px,100%);max-height:86vh;overflow:auto;padding:18px;border-radius:22px;background:linear-gradient(#fff4e0,#f6d9ae);color:#7a2a0e;border:4px solid #e08650;box-shadow:0 10px 40px #000a;font-family:ui-rounded,system-ui,sans-serif}
+.rt-x2{position:absolute;right:10px;top:10px;width:32px;height:32px;border-radius:50%;border:2px solid #fff;background:#d11a2a;color:#fff;font:900 15px system-ui}
+.rt-st{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0}.rt-st div{background:#fff;border-radius:12px;padding:8px 4px;text-align:center}.rt-st b{display:block;font:900 20px ui-rounded,system-ui}.rt-st small{font:700 10px system-ui;opacity:.7}
+.rt-act{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center}.rt-ok{font:800 14px system-ui;color:#1c7a48}
+.rt-rr{display:flex;justify-content:space-between;gap:10px;padding:8px 10px;margin-bottom:5px;border-radius:12px;background:#fff;font-size:13px}.rt-rr b{white-space:nowrap}.rt-rr span{text-align:right;opacity:.85}
+#oNav button{position:relative}#oNav button.dot::after{content:"";position:absolute;top:0;right:calc(50% - 20px);width:11px;height:11px;border-radius:50%;background:#ff2d4d;border:2px solid #0a0720}`;document.head.appendChild(st7);
+
+/* ===== Совместная игра: комнаты, приглашения, топ-3 на экране ===== */
+const RJ=()=>{try{return JSON.parse(LS('o_rj')||'[]')}catch(e){return[]}},rjAdd=id=>{const a=RJ().filter(x=>x!==id);a.push(id);LS('o_rj',JSON.stringify(a.slice(-30)))},rid=()=>Math.random().toString(36).slice(2,10),RSEEN={};
+const rSort=(a,b)=>(b.sc||0)-(a.sc||0)||(b.dn||0)-(a.dn||0)||(a.f||9e15)-(b.f||9e15)||(b.pg||0)-(a.pg||0);
+const rList=p=>Object.entries(p||{}).map(([k,v])=>({...v,uid:k})).sort(rSort);
+function raceDraw(){const R=window.__race;if(!R)return;let e=document.getElementById('oRace');if(!e){e=document.createElement('div');e.id='oRace';document.body.appendChild(e)}
+ const l=rList(R.p),me=l.findIndex(x=>x.uid===PF.uid),med=['🥇','🥈','🥉'];
+ let h=l.slice(0,3).map((x,i)=>`<div class="${x.uid===PF.uid?'me':''}"><b>${med[i]}</b><span>${esc(x.n||'Игрок')}</span><em>${x.sc||0}</em></div>`).join('');
+ if(me>2)h+=`<div class="me"><b>${me+1}</b><span>Ты</span><em>${l[me].sc||0}</em></div>`;e.innerHTML=h||'<div><span>Ждём игроков…</span></div>'}
+async function racePush(dn,b,pg,won){const R=window.__race;if(!R||!PF)return;R.me={n:PF.nick,av:PF.av,fr:PF.fr||0,sc:b*10+(won?100:0),pg:Math.round(pg*100),dn:dn?1:0,w:won?1:0,f:dn?now():0,ts:now()};R.p=R.p||{};R.p[PF.uid]=R.me;raceDraw();
+ try{const t=await pAuth();await fetch(U('/rooms/'+R.id+'/p/'+PF.uid,'',t),{method:'PATCH',body:JSON.stringify(R.me)})}catch(e){}}
+async function racePoll(){const R=window.__race;if(!R)return;try{const p=await J(U('/rooms/'+R.id+'/p'));if(p&&!p.error&&window.__race===R){if(R.me)p[PF.uid]=R.me;R.p=p;raceDraw()}}catch(e){}}
+window.__raceTick=(b,pg)=>{const R=window.__race;if(!R||R.over)return;R.lastPg=pg;R.lastB=b;const t=performance.now();if(!R.pu||t-R.pu>2000){R.pu=t;racePush(false,b,pg)}if(!R.pl||t-R.pl>2500){R.pl=t;racePoll()}};
+window.__raceEnd=async(won,b)=>{const R=window.__race;if(!R||R.over)return;R.over=true;await racePush(true,b,won?1:(R.lastPg||0),won);R.fin=1;racePoll()};
+window.__raceHome=()=>{window.__race=null;const e=document.getElementById('oRace');if(e)e.remove()};
+const _sm3=showMenu;showMenu=function(t,x,b,o){_sm3(t,x,b,o);const R=window.__race;if(R&&o&&o.reward!=null)raceFinal(R)};
+async function raceFinal(R){for(let i=0;i<10&&!R.fin;i++)await sl(250);await racePoll();if(window.__race!==R)return;const l=rList(R.p),me=l.findIndex(x=>x.uid===PF.uid),el=$('ovText');if(!el)return;
+ el.textContent+='\n\nСостязание «'+(R.t||'')+'»\n'+l.slice(0,3).map((x,i)=>(i+1)+' место: '+(x.n||'Игрок')+' · '+(x.sc||0)).join('\n')+(me>2?'\nТы на '+(me+1)+' месте: '+(l[me].sc||0):'')+'\nДругие игроки ещё могут присоединиться.'}
+function startRace(id,si,di,t){closeSheets();window.__race={id,si,di,t:t||(SONGS[si]||{}).title,p:{},over:false};raceDraw();racePoll();start({si,di})}
+async function joinRace(id){if(state!=='menu'){toast('Сначала закончи текущий уровень');return}
+ try{const r=await J(U('/rooms/'+id));if(!r||r.error||r.si==null){toast('Состязание уже закрыто');return}if((r.until||r.ts+36e5)<now()){toast('Состязание закончилось');return}
+  try{const t=await pAuth();fetch(U('/invites/'+PF.uid+'/'+id,'',t),{method:'DELETE'})}catch(e){}
+  rjAdd(id);startRace(id,r.si,r.di,r.t)}catch(e){toast('Не удалось присоединиться')}}
+function showInvite(iv){if(RSEEN[iv.id])return;RSEEN[iv.id]=1;const e=document.createElement('div');e.className='rc-inv';
+ e.innerHTML=`<b>${esc(iv.hn||'Игрок')} зовёт сыграть вместе</b><span>${esc(iv.t||'')}${iv.di!=null&&DIFF[iv.di]?' · '+DIFF[iv.di].name:''}</span><div><button class="rt-btn sm" data-a="j" type="button">Присоединиться</button><button class="rt-btn sm ghost" data-a="x" type="button">Позже</button></div>`;
+ document.body.appendChild(e);sfx.ding();setTimeout(()=>e.remove(),30000);
+ e.querySelector('[data-a=j]').onclick=()=>{e.remove();joinRace(iv.id)};e.querySelector('[data-a=x]').onclick=()=>e.remove()}
+function onRace(r){if(!r||!r.id||!PF||PF.uid==='local'||RJ().includes(r.id)||r.host===PF.uid)return;const t=now();if(!r.until||r.until<t)return;if(r.aud==='online'&&t-r.ts>18e4)return;showInvite({id:r.id,hn:r.hn||'Админ',t:r.t,di:r.di})}
+function raceSetup(host,friends){
+ const m=document.createElement('div');m.className='rt-pm';let si=0,di=save.diff,q='';
+ m.innerHTML=`<div class="rt-card"><button class="rt-x2" type="button">✕</button><h3 style="margin:0 0 8px">Играть вместе</h3><input class="rc-q" placeholder="Поиск мелодии" maxlength="30"><div class="rc-songs"></div><div class="rt-seg rc-d" style="margin:8px 0"></div><b class="rt-h" style="color:#7a2a0e;text-shadow:none">Кого позвать</b><div class="rc-fr"></div><div class="rt-er"></div><button class="rt-btn rc-go" type="button" style="width:100%">Начать и позвать</button><p style="font-size:12px;opacity:.7;margin:8px 0 0">Друзья смогут присоединиться в любой момент. Побеждает тот, у кого больше очков. Ждать никого не нужно.</p></div>`;
+ host.appendChild(m);const sg=m.querySelector('.rc-songs'),er=m.querySelector('.rt-er');
+ const drawS=()=>{const l=SONGS.map((x,i)=>i).filter(i=>!q||(SONGS[i].title+' '+SONGS[i].by).toLowerCase().includes(q));sg.innerHTML=l.slice(0,60).map(i=>`<button type="button" class="rc-s${i===si?' on':''}" data-i="${i}"><b>${esc(SONGS[i].title)}</b><small>${esc(SONGS[i].by)}</small></button>`).join('')||'<p class="o-mt">Ничего не нашлось</p>'};
+ const drawD=()=>{m.querySelector('.rc-d').innerHTML=DIFF.map((d,i)=>`<button type="button" data-d="${i}" class="${i===di?'on':''}">${d.name}</button>`).join('')};
+ m.querySelector('.rc-fr').innerHTML=friends.length?friends.map(u=>`<label class="rc-f"><input type="checkbox" checked value="${u.uid}"><span>${esc(u.nick)}</span></label>`).join(''):'<p style="font-size:13px;opacity:.7;margin:4px 0">Друзей пока нет. Ты можешь начать один, а друзья присоединятся позже.</p>';
+ drawS();drawD();
+ sg.onclick=e=>{const b=e.target.closest('[data-i]');if(b){si=+b.dataset.i;drawS()}};m.querySelector('.rc-d').onclick=e=>{const b=e.target.closest('[data-d]');if(b){di=+b.dataset.d;drawD()}};
+ m.querySelector('.rc-q').oninput=e=>{q=e.target.value.trim().toLowerCase();drawS()};
+ m.querySelector('.rt-x2').onclick=()=>m.remove();
+ m.querySelector('.rc-go').onclick=async e=>{const btn=e.target;btn.disabled=true;er.textContent='';
+  try{const id=rid(),t=SONGS[si].title,tk=await pAuth(),ts=now(),uids=[...m.querySelectorAll('.rc-fr input:checked')].map(x=>x.value);
+   const r=await fetch(U('/rooms/'+id,'',tk),{method:'PUT',body:JSON.stringify({host:PF.uid,hn:PF.nick,si,di,t,ts,until:ts+36e5})});if(!r.ok)throw new Error('Не получилось создать комнату. Проверь правила Firebase (README-ADMIN.txt)');
+   await Promise.all(uids.map(u=>fetch(U('/invites/'+u+'/'+id,'',tk),{method:'PUT',body:JSON.stringify({from:PF.uid,hn:PF.nick,t,di,ts})})));
+   rjAdd(id);m.remove();startRace(id,si,di,t)}catch(x){er.textContent=x.message;btn.disabled=false}}}
+const st8=document.createElement('style');st8.textContent=`
+#oRace{position:fixed;left:50%;top:calc(80px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:60;min-width:176px;padding:6px 10px;border-radius:12px;background:rgba(10,7,32,.6);backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.18);font:800 13px system-ui,sans-serif;color:#fff;pointer-events:none}
+#oRace div{display:flex;gap:8px;align-items:center;padding:1px 0}#oRace b{width:22px;font-weight:800}#oRace span{flex:1;max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#oRace em{font-style:normal;color:#ffd166}#oRace .me{color:#7ff0ff}
+.rc-inv{position:fixed;left:12px;right:12px;top:calc(12px + env(safe-area-inset-top,0px));z-index:520;padding:12px 14px;border-radius:18px;background:linear-gradient(#5a3aae,#2a1670);border:2px solid #ffd54a;color:#fff;box-shadow:0 10px 30px #000a;font-family:ui-rounded,system-ui,sans-serif;display:flex;flex-direction:column;gap:6px;animation:o-rise .3s}
+.rc-inv span{opacity:.85;font-size:13px}.rc-inv div{display:flex;gap:8px;margin-top:4px}
+.rc-q{width:100%;padding:10px;border-radius:12px;border:2px solid #e08650;background:#fff;font:700 15px system-ui;margin-bottom:6px;color:#7a2a0e}
+.rc-songs{max-height:190px;overflow:auto;border-radius:12px;background:#fff6e6;padding:4px}
+.rc-s{display:block;width:100%;text-align:left;padding:8px 10px;margin-bottom:3px;border:0;border-radius:10px;background:transparent;color:#7a2a0e;font:inherit}.rc-s small{display:block;opacity:.65;font-size:11px}.rc-s.on{background:#ffd24a}
+.rc-fr{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0}.rc-f{display:flex;align-items:center;gap:6px;padding:5px 9px;border-radius:12px;background:#fff;font:700 13px system-ui}
+.rc-d button{font-size:13px!important;padding:9px 4px!important}`;document.head.appendChild(st8);
+if(!PF)askProfile();else{chip();rollWeek().then(syncPF).then(claimLeague);startGifts();if(LIVE&&PF.uid!=='local'){setTimeout(()=>{if(PF&&LIVE)saveAll()},5000);if(!PF.pw)setTimeout(()=>top('Задай пароль: Профиль → Задать пароль. Иначе аккаунт пропадёт, если игра слетит.','#ff9b4a',12000),3500)}}
 
 /* ===== Смена ника и аватара ===== */
 async function changeNick(n){if(n.toLowerCase()!==PF.nick.toLowerCase()&&LIVE){const t=await pAuth(),r=await fetch(U('/nicks/'+n.toLowerCase(),'',t),{method:'PUT',body:JSON.stringify(myUid())});if(!r.ok)throw new Error('Этот ник уже занят');await fetch(U('/nicks/'+PF.nick.toLowerCase(),'',t),{method:'DELETE'})}
  PF.nick=n;savePF();syncPF()}
-function profEdit(body){const pe=$$('#pe',body),z=()=>$$('#pz',pe),reload=()=>{chip();const b=document.querySelector('#oPf [data-t=pf]');b&&b.click()};
+function profEdit(body){const pe=$$('#pe',body),z=()=>$$('#pz',pe),reload=()=>{chip();window.__reProf&&window.__reProf()};
  pe.className='o-pe';pe.innerHTML='<button class="o-b" id="cn">Сменить ник</button><button class="o-b" id="ca">Аватар</button><button class="o-b" id="cf">Рамка</button><button class="o-b" id="cq">Уведомления</button><button class="o-b" id="cw">Пароль</button><button class="o-b" id="co">Выйти</button><div id="pz" style="grid-column:1/-1"></div>';$$('#cq',pe).onclick=async()=>{try{const r=await Notification.requestPermission();toast(r==='granted'?'Уведомления включены':'Уведомления не разрешены')}catch(e){toast('Браузер не поддерживает уведомления')}};
  $$('#cw',pe).onclick=()=>{
   if(PF.pw){z().innerHTML='<p class="o-mt">Аккаунт защищён паролем. Чтобы войти с другого телефона: нажми «Выйти», и на стартовом экране выбери «Войти в аккаунт».</p>';return}
@@ -2025,7 +2242,7 @@ function profEdit(body){const pe=$$('#pe',body),z=()=>$$('#pz',pe),reload=()=>{c
   z().querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{PF.av=all[+b.dataset.i];saveAll();syncPF();reload()})};
  $$('#cf',pe).onclick=()=>{const ids=[0].concat(PF.frs||[]);z().innerHTML='<p class="o-mt">Рамки выдаются за события</p><div class="o-ava">'+ids.map(id=>`<button type="button" data-f="${id}" class="${(PF.fr||0)===id?'on':''}">${avH(PF.av,48,id)}<small style="display:block;font-size:10px">${id?FR[id].n:'Без рамки'}</small></button>`).join('')+'</div>';
   z().querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{PF.fr=+b.dataset.f;saveAll();syncPF();reload()})}}
-const closeSheets=()=>document.querySelectorAll('#oPf,#oShop,#oEvS,#oPot').forEach(e=>e.remove());
+const closeSheets=()=>document.querySelectorAll('#oPf,#oRt,#oShop,#oEvS,#oPot').forEach(e=>e.remove());
 
 /* ===== Стили: анимации, навигация, события, магазин ===== */
 const st3=document.createElement('style');st3.textContent=`
@@ -2092,14 +2309,14 @@ const st5=document.createElement('style');st5.textContent=`
 .pt-next{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px;text-align:left;padding:12px;border-radius:16px;border:2px solid #b07cff;background:rgba(26,16,64,.85);color:#fff;font:inherit}
 .pt-next small{color:#a99fd6;font-size:11px;text-transform:uppercase;letter-spacing:.06em}.pt-next b{font-size:15px;line-height:1.25}.pt-next i{font-style:normal;color:#7ad0ff;font-size:12px;font-weight:700}
 .pt-low{margin-top:auto;padding-top:14px}
-.pt-shelf{position:relative;display:flex;justify-content:center;gap:10px;padding:10px 8px 20px}
+.pt-shelf{position:relative;display:flex;justify-content:center;gap:calc(10px*var(--s,1));padding:10px 6px 20px}
 .pt-shelf::after{content:"";position:absolute;left:2px;right:2px;bottom:6px;height:13px;border-radius:6px;background:linear-gradient(#b27c42,#6b4423);box-shadow:0 4px 10px #0008}
-.pt-slot{position:relative;z-index:1;width:62px;height:78px;border-radius:14px;border:2px dashed rgba(255,255,255,.25);background:rgba(255,255,255,.05);display:grid;place-items:center;padding:0;color:#fff}
+.pt-slot{position:relative;z-index:1;width:calc(62px*var(--s,1));height:calc(78px*var(--s,1));border-radius:14px;border:2px dashed rgba(255,255,255,.25);background:rgba(255,255,255,.05);display:grid;place-items:center;padding:0;color:#fff}
 .pt-slot.has{border-style:solid;border-color:rgba(255,255,255,.35)}.pt-slot.ok{border-color:#7dffb0;box-shadow:0 0 16px rgba(125,255,176,.65);background:rgba(125,255,176,.12)}
-.pt-slot:disabled{opacity:1}
+.pt-slot:disabled{opacity:1}.pt-slot{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);overflow:visible}#pm{font-size:13px!important;line-height:1.35;padding:0 6px}
 .pt-slot em{position:absolute;right:-6px;top:-8px;width:22px;height:22px;border-radius:50%;background:#7dffb0;color:#0a2a18;font-style:normal;font-weight:800;display:grid;place-items:center;font-size:13px}
 .pt-tray{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:12px;min-height:92px;padding:12px 8px;margin-top:6px;border-radius:18px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1)}
-.pt-c{display:block;margin-top:5px;font-size:11px;color:#ffd166;font-weight:700}.pt-tb{border:0;background:none;padding:6px 4px 2px}.pt-tb:disabled{opacity:.5}.pt-tb:active .pt-bt{transform:scale(.92)}
+.pt-c{display:block;margin-top:5px;font-size:11px;color:#ffd166;font-weight:700}.pt-tb{border:0;background:none;padding:6px 2px 2px;display:grid;place-items:center;min-width:calc(52px*var(--s,1))}.pt-tb .pt-bt,.pt-slot .pt-bt{transform:scale(var(--s,1));transform-origin:center}.pt-tb{align-content:start;min-height:calc(66px*var(--s,1))}.pt-tb:disabled{opacity:.5}
 .pt-bt{display:block;position:relative;width:44px;height:56px;border-radius:9px 9px 20px 20px;border:3px solid rgba(255,255,255,.65);background:linear-gradient(160deg,var(--c),rgba(0,0,0,.65));filter:drop-shadow(0 0 6px var(--c));transition:transform .12s}
 .pt-bt::before{content:"";position:absolute;left:10px;top:-12px;width:16px;height:9px;border-radius:4px;background:#d9cbb0}
 .pt-bt::after{content:"";position:absolute;left:5px;top:8px;width:6px;height:22px;border-radius:4px;background:rgba(255,255,255,.35)}
@@ -2129,6 +2346,8 @@ function flyPts(){const n=pendingPts;if(!n||!PF)return Promise.resolve();const s
   const share=base+(rest-->0?1:0),sx=a.left+a.width/2,sy=a.top+a.height/2,ex=b.left+b.width/2,ey=b.top+b.height/2,c1=sx+(Math.random()-.5)*160,c2=Math.min(sy,ey)-60-Math.random()*90,fr=[];
   for(let j=0;j<=12;j++){const t=j/12,u=1-t;fr.push({transform:`translate(${u*u*sx+2*u*t*c1+t*t*ex}px,${u*u*sy+2*u*t*c2+t*t*ey}px) scale(${t<.25?.6+t*2.4:1.2-(t-.25)*.8})`,opacity:j===0?0:1})}
   el.animate(fr,{duration:780+Math.random()*220,delay:i*60,easing:'cubic-bezier(.45,.05,.55,.95)',fill:'both'}).onfinish=()=>{el.remove();shownPts=Math.min(PF.pts,shownPts+share);wp.animate([{transform:'scale(1.18)'},{transform:'scale(1)'}],{duration:200});tn(1500+landed*50,0,.15,'sine',.06);if(++landed===k){pendingPts=0;shownPts=PF.pts;setTimeout(done,180)}}}})}
+const rq=document.createElement('div');rq.className='reward';rq.id='oRQ';rq.hidden=true;rq.innerHTML='<span class="o-bigstar">🧪</span><span id="oRQv"></span>';rp.insertAdjacentElement('afterend',rq);
+const _sm2=showMenu;showMenu=function(t,x,b,o){_sm2(t,x,b,o);o=o||{};const n=window.__pendPot||0;if(n>0&&o.reward!=null){$('oRQv').textContent='+'+n+' '+(n===1?'зелье':n<5?'зелья':'зелий');rq.hidden=false}else rq.hidden=true};
 const _fc=flyCoins;flyCoins=function(){return Promise.all([_fc(),flyPts()]).then(()=>{})};
 
 /* ===== Нижнее меню и аватар в углу ===== */
@@ -2138,11 +2357,11 @@ const avb=document.createElement('button');avb.id='oAv';avb.type='button';docume
 nav.onclick=e=>{const b=e.target.closest('[data-n]');if(!b||!PF)return;const k=b.dataset.n;closeSheets();
  if(k==='main'){if($('scrMain').hidden)goHome()}else if(k==='hangar'){if($('scrShop').hidden)$('goShop').click()}else if(k==='rating')openPF('lg');else openShop()};
 chip();
-setInterval(()=>{const sh=!!document.querySelector('#oPf,#oEvS,#oPot'),scr=!$('scrMain').hidden||!$('scrLib').hidden||!$('scrShop').hidden,
+setInterval(()=>{const sh=!!document.querySelector('#oPf,#oRt,#oEvS,#oPot'),scr=!$('scrMain').hidden||!$('scrLib').hidden||!$('scrShop').hidden,
   vis=!!PF&&state==='menu'&&!$('overlay').hidden&&$('card').hidden&&(scr||sh)&&!document.querySelector('#oAdm,#oReg,.o-anim');
- nav.style.display=vis?'flex':'none';document.body.classList.toggle('o-nav',vis);
- avb.style.display=vis&&!sh&&!$('scrMain').hidden?'':'none';chip();
- const cur=document.querySelector('#oShop')?'shop':document.querySelector('#oPf')?'rating':!$('scrShop').hidden?'shop':'main';nav.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.n===cur));
+ nav.style.display=vis?'flex':'none';{const rb2=nav.querySelector('[data-n=rating]');if(rb2)rb2.classList.toggle('dot',!!window.__frN)}document.body.classList.toggle('o-nav',vis);
+ avb.style.display=vis&&!sh&&!$('scrMain').hidden?'block':'none';chip();
+ const cur=document.querySelector('#oShop')?'shop':document.querySelector('#oRt')?'rating':document.querySelector('#oPf')?'main':!$('scrShop').hidden?'shop':'main';nav.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.n===cur));
  wp.style.display=PF&&!$('wallet').hidden?'':'none';if(!pendingPts&&PF)shownPts=PF.pts;$('oWPv').textContent=shownPts},250);
 
 /* ===== Магазин: усилители и цвет выхлопа ===== */
@@ -2226,7 +2445,7 @@ function openEv(){if(!EV)return;closeSheets();const P=prog(),days=Math.max(0,Mat
  $$('.tt',o).textContent=EV.title;document.body.appendChild(o);$$('.x',o).onclick=()=>o.remove();$$('[data-play]',o).onclick=()=>{o.remove();if($('scrMain').hidden)goHome()};
  o.querySelectorAll('.o-pz').forEach(e=>e.onclick=()=>puzzleView(+e.dataset.k));o.querySelectorAll('.o-pk').forEach(e=>e.onclick=()=>e.dataset.b==='1'?buyFrags(1,FRAG_COST,o):buyFrags(5,PACK_COST,o))}
 const evb=document.createElement('button');evb.id='oEv';evb.type='button';evb.style.display='none';document.body.appendChild(evb);evb.onclick=openEv;
-setInterval(()=>{const show=!!EV&&now()<=EV.end&&state==='menu'&&!$('overlay').hidden&&!$('scrMain').hidden&&!document.querySelector('#oPf,#oEvS,#oShop,#oAdm,#oReg,.o-anim');evb.style.display=show?'':'none';
+setInterval(()=>{const show=!!EV&&now()<=EV.end&&state==='menu'&&!$('overlay').hidden&&!$('scrMain').hidden&&!document.querySelector('#oPf,#oRt,#oEvS,#oShop,#oAdm,#oReg,.o-anim');evb.style.display=show?'':'none';
  if(show){if(evb.dataset.v!==String(EV.v)){evb.dataset.v=EV.v;evb.style.backgroundImage=`url(${EV.pz[0].img})`}evb.innerHTML='<span>'+Math.max(0,Math.ceil((EV.end-now())/864e5))+' дн.</span>'}},500);
 loadEv();setInterval(loadEv,600000);pullProg();
 
@@ -2290,7 +2509,7 @@ applyWorld();
 
 /* ===== Новый год: 1 декабря — 20 января ===== */
 window.O_X=(()=>{const d=new Date(),m=d.getMonth();return m===11||(m===0&&d.getDate()<=20)})();
-if(window.O_X){const gr=document.createElement('div');gr.id='oGar';document.body.appendChild(gr)}
+if(window.O_X){const gr=document.createElement('div');gr.id='oGar';document.body.appendChild(gr);l0.i='icon-ny-192.png';for(const l of document.querySelectorAll('link[rel=icon]'))l.href='icon-ny-192.png';const at=document.querySelector('link[rel=apple-touch-icon]');if(at)at.href='apple-touch-icon-ny.png'}
 setInterval(()=>{if(PF&&PF.vip&&!(PF.frs||[]).includes(5)){PF.frs=(PF.frs||[]).concat(5);saveAll()}},3000);
 
 /* ===== Магазин (ангар + усилители + выхлоп в одном месте) ===== */
@@ -2303,14 +2522,19 @@ function drawShopX(){const o=$('oShopX');if(!o||!PF)return;const inv=PF.inv=PF.i
 const _rs=renderShop;renderShop=function(){_rs();drawShopX()};
 
 /* ===== Событие «Котёл»: пятница, суббота, воскресенье ===== */
-const PCOL=['#ff5470','#4aa8ff','#7dffb0','#ffd166','#b07cff'],PSYM=['●','▲','■','◆','★'],SIZES=[3,3,3,4,4,4],PREWT=['100 монет','Щит на забег','120 очков','200 монет','Магнит на забег','600 монет, ×2 монеты и щит'],PRIC=['🪙','🛡️','⭐','🪙','🧲','🎁'];
+const PCOL=['#ff5470','#4aa8ff','#7dffb0','#ffd166','#b07cff','#ff9b4a','#38e1d8','#f78bd6','#c3d94a'],PSYM=['●','▲','■','◆','★','♥','✚','☾','☀'],
+SIZES=[3,3,3,3,4,4,4,4,5,5,5,6,6,6,7,7,8,8,9,9],
+PREW=[['🪙','100 монет',{c:100}],['🛡️','Щит на забег',{shield:1}],['⭐','120 очков',{p:120}],['🪙','200 монет',{c:200}],['🧲','Магнит на забег',{magnet:1}],['🎁','300 монет и щит',{c:300,shield:1}],
+['⚡','Монеты ×2 на 90 секунд',{x2:1}],['🪙','400 монет',{c:400}],['⭐','250 очков',{p:250}],['❤️','Доп. жизнь на забег',{life:1}],['🎁','500 монет, щит и магнит',{c:500,shield:1,magnet:1}],['🪙','600 монет',{c:600}],
+['⭐','400 очков',{p:400}],['🎁','Щит, магнит и монеты ×2',{shield:1,magnet:1,x2:1}],['🪙','800 монет',{c:800}],['❤️','2 доп. жизни',{life:2}],['⭐','600 очков',{p:600}],
+['🎁','1000 монет и все усилители',{c:1000,shield:1,magnet:1,x2:1,life:1}],['🪙','1500 монет',{c:1500}],['👑','2500 монет, 1000 очков и все усилители ×2',{c:2500,p:1000,shield:2,magnet:2,x2:2,life:2}]];
 const potKey=()=>{const d=new Date(),w=d.getDay();if(w!==5&&w!==6&&w!==0)return null;const s=new Date(d);s.setDate(d.getDate()-(w===5?0:w===6?1:2));return dayKey(s)};
 const potLeft=()=>{const w=new Date().getDay();return w===5?3:w===6?2:1};
 function pot(){const k=potKey();let P=null;try{P=JSON.parse(LS('o_pt'))}catch(e){}if(!P||P.k!==k)P={k,n:0,b:0,done:false};return P}
 const savePot=P=>{LS('o_pt',JSON.stringify(P));saveAll()};
-function potEarn(win,flaw){if(!win||!potKey()||!PF)return;const P=pot();if(P.done)return;const n=flaw?2:1;P.n+=n;savePot(P);top('Зелье +'+n+' · событие «Котёл»','#b07cff',3500)}
-function givePotRew(i){if(i===0){addDirect(100);return '100 монет'}if(i===3){addDirect(200);return '200 монет'}if(i===2){PF.pts+=120;PF.wk+=120;return '120 очков'}PF.inv=PF.inv||{};
- if(i===1){PF.inv.shield=(PF.inv.shield||0)+1;return 'щит на забег'}if(i===4){PF.inv.magnet=(PF.inv.magnet||0)+1;return 'магнит на забег'}addDirect(600);PF.inv.x2=(PF.inv.x2||0)+1;PF.inv.shield=(PF.inv.shield||0)+1;return '600 монет, ×2 монеты и щит'}
+function potEarn(win,flaw){if(!win||!potKey()||!PF)return;const P=pot();if(P.done)return;const n=flaw?2:1;P.n+=n;savePot(P);window.__pendPot=(window.__pendPot||0)+n}
+function givePotRew(i){const w=PREW[Math.min(i,PREW.length-1)][2];PF.inv=PF.inv||{};
+ if(w.c)addDirect(w.c);if(w.p){PF.pts+=w.p;PF.wk+=w.p}for(const k of['shield','magnet','x2','life'])if(w[k])PF.inv[k]=(PF.inv[k]||0)+w[k];return PREW[Math.min(i,PREW.length-1)][1]}
 const shuf=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 function shatter(el,col){
  if(!el)return;const b=el.getBoundingClientRect(),x0=b.left+b.width/2,y0=b.top+b.height/2;
@@ -2328,16 +2552,16 @@ function openPot(){closeSheets();const o=document.createElement('div');o.id='oPo
   <div class="pt-low"><div class="pt-shelf" id="psh"></div><div class="pt-tray" id="ptr"></div></div></div>`;
  document.body.appendChild(o);
  const $o=s=>$$(s,o),tone=c=>tn(300+c*120,0,.3,'sine',.16);let P=pot(),busy=false;
- const szNow=()=>SIZES[Math.min(P.b,5)],ensure=()=>{if(P.done)return;if(!P.r){const set=shuf([0,1,2,3,4]).slice(0,szNow());P.r={set,sol:shuf(set.slice()),sl:set.map(()=>-1),lk:set.map(()=>false),a:0,pd:{}};LS('o_pt',JSON.stringify(P))}if(!P.r.pd)P.r.pd=Object.fromEntries(P.r.set.map(c=>[c,1]))},bottle=c=>`<span class="pt-bt" style="--c:${PCOL[c]}"><i>${PSYM[c]}</i></span>`,lq=c=>$o('#liq').setAttribute('fill',c>=0?PCOL[c]:'#7dffb0'),local=()=>LS('o_pt',JSON.stringify(P));
+ const szNow=()=>SIZES[Math.min(P.b,SIZES.length-1)],ensure=()=>{if(P.done)return;if(!P.r){const set=shuf([0,1,2,3,4,5,6,7,8]).slice(0,szNow());P.r={set,sol:shuf(set.slice()),sl:set.map(()=>-1),lk:set.map(()=>false),a:0,pd:{}};LS('o_pt',JSON.stringify(P))}if(!P.r.pd)P.r.pd=Object.fromEntries(P.r.set.map(c=>[c,1]))},bottle=c=>`<span class="pt-bt" style="--c:${PCOL[c]}"><i>${PSYM[c]}</i></span>`,lq=c=>$o('#liq').setAttribute('fill',c>=0?PCOL[c]:'#7dffb0'),local=()=>LS('o_pt',JSON.stringify(P));
  function render(msg){
   ensure();const r=P.r,sz=szNow(),n=r?r.sol.length:sz;
-  $o('#pd').textContent=P.done?'Событие завершено':'осталось дней: '+potLeft();$o('#pn').textContent='Зелий в запасе: '+P.n;$o('#pc').textContent='Котёл '+Math.min(P.b+1,6)+' из 6';
-  $o('#pcd').style.transform='scale('+(1+Math.floor(P.b/3)*.1)+')';
-  $o('#pnx').innerHTML=P.done?'<small>Все награды получены</small><b>🎉 Событие пройдено</b><i>Список наград ›</i>':`<small>Следующая награда</small><b>${PRIC[P.b]} ${PREWT[P.b]}</b><i>Все награды ›</i>`;
-  $o('#psh').innerHTML=Array.from({length:n},(_,i)=>{const c=r?r.sl[i]:-1,lk=!!(r&&r.lk[i]);return `<button type="button" class="pt-slot${c>=0?' has':''}${lk?' ok':''}" data-i="${i}"${!r||lk||busy?' disabled':''}>${c>=0?bottle(c):''}${lk?'<em>✓</em>':''}</button>`}).join('');
+  $o('#pd').textContent=P.done?'Событие завершено':'осталось дней: '+potLeft();$o('#pn').textContent='Зелий в запасе: '+P.n;$o('#pc').textContent='Котёл '+Math.min(P.b+1,SIZES.length)+' из '+SIZES.length;
+  $o('#pcd').style.transform='scale('+(1+Math.min(P.b,19)*.012)+')';
+  $o('#pnx').innerHTML=P.done?'<small>Все награды получены</small><b>🎉 Событие пройдено</b><i>Список наград ›</i>':`<small>Следующая награда</small><b>${PREW[P.b][0]} ${PREW[P.b][1]}</b><i>Все награды ›</i>`;
+  const sc=n>8?.56:n>7?.62:n>6?.7:n>5?.8:n>4?.9:1;$o('#psh').style.setProperty('--s',sc);$o('#ptr').style.setProperty('--s',Math.max(.75,sc+.1));$o('#psh').innerHTML=Array.from({length:n},(_,i)=>{const c=r?r.sl[i]:-1,lk=!!(r&&r.lk[i]);return `<button type="button" class="pt-slot${c>=0?' has':''}${lk?' ok':''}" data-i="${i}"${!r||lk||busy?' disabled':''}>${c>=0?bottle(c):''}${lk?'<em>✓</em>':''}</button>`}).join('');
   const rest=r?r.set.filter(c=>!r.sl.includes(c)):[];
   $o('#ptr').innerHTML=rest.length?rest.map(c=>`<button type="button" class="pt-tb" data-c="${c}"${busy?' disabled':''}>${bottle(c)}${r.pd[c]?'':'<small class="pt-c">−1 🧪</small>'}</button>`).join(''):`<span class="o-mt" style="margin:0">${r?'Все зелья на полке':'Все котлы сварены'}</span>`;
-  $o('#pm').textContent=msg||(P.done?'Все шесть котлов сварены, награды получены.':'Нажми на колбу: она встанет на полку (−1 зелье). Когда полка заполнена, зелье варится: верные колбы остаются, остальные разбиваются и возвращаются вниз.'+(P.n<1&&r&&r.set.some(c=>!r.pd[c])?' Зелий нет: получай их за уровни (1 за победу, 2 за победу без потери жизни).':''))}
+  $o('#pm').textContent=msg||(P.done?'Все котлы сварены, награды получены.':'Нажми на колбу: она встанет на полку (−1 зелье). Полка полная: верные колбы остаются, остальные разбиваются, платить за них придётся снова.'+(P.n<1&&r&&r.set.some(c=>!r.pd[c])?' Зелий нет: получай их за победы на уровнях.':''))}
  function place(c){const r=P.r;if(busy||!r||r.sl.includes(c))return;const i=r.sl.findIndex((x,j)=>x<0&&!r.lk[j]);if(i<0)return;
   if(!r.pd[c]){if(P.n<1){toast('Нет зелий. Получай их за уровни');return}P.n--;r.pd[c]=1}
   r.sl[i]=c;tone(c);lq(c);local();render();if(r.sl.every(x=>x>=0))check()}
@@ -2347,22 +2571,68 @@ function openPot(){closeSheets();const o=document.createElement('div');o.id='oPo
   const r=P.r,good=[],bad=[];r.a++;
   r.sl.forEach((c,i)=>{if(r.lk[i])return;(c===r.sol[i]?good:bad).push(i)});good.forEach(i=>r.lk[i]=true);
   render('Проверяю порядок…');if(good.length)sfx.ding();
-  if(bad.length){await sl(300);sfx.crash();const els=[...o.querySelectorAll('.pt-slot')];bad.forEach(i=>shatter(els[i].querySelector('.pt-bt'),PCOL[r.sl[i]]));await sl(800);bad.forEach(i=>r.sl[i]=-1)}
+  if(bad.length){await sl(300);sfx.crash();const els=[...o.querySelectorAll('.pt-slot')];bad.forEach(i=>shatter(els[i].querySelector('.pt-bt'),PCOL[r.sl[i]]));await sl(800);bad.forEach(i=>{delete r.pd[r.sl[i]];r.sl[i]=-1})}
   if(r.lk.every(Boolean)){await done();return}
-  savePot(P);busy=false;render('Верно: '+good.length+', разбилось: '+bad.length+'. Верные зелья остались на полке, расставь остальные.')}
+  savePot(P);busy=false;render('Верно: '+good.length+', разбилось: '+bad.length+'. Верные колбы остались, разбитые вернулись вниз: за них снова нужно платить зельем.')}
  async function done(){
-  const rw=givePotRew(P.b);P.b++;if(P.b>=6)P.done=true;P.r=null;savePot(P);syncPF();sfx.fan();
+  const rw=givePotRew(P.b);P.b++;if(P.b>=SIZES.length)P.done=true;P.r=null;savePot(P);syncPF();sfx.fan();
   const cd=$o('#pcd');cd.classList.remove('win');void cd.offsetWidth;cd.classList.add('win');lq(-1);busy=false;
   render('Получилось! Награда: '+rw+(P.done?'. Событие завершено!':'. Ставь колбы для следующего котла.'))}
  function rewards(){const m=document.createElement('div');m.className='pt-modal';
-  m.innerHTML=`<div class="o-bar"><b style="padding:9px">Награды котлов</b><button class="x" style="margin-left:auto">Закрыть</button></div><div class="o-body">${PREWT.map((t,i)=>`<div class="o-row2${i===P.b&&!P.done?' cur':''}"><span><b>Котёл ${i+1}</b> · зелий нужно: ${SIZES[i]}<br><small>${PRIC[i]} ${t}</small></span><em>${i<P.b?'Получено':i===P.b&&!P.done?'Следующая':''}</em></div>`).join('')}</div>`;
+  m.innerHTML=`<div class="o-bar"><b style="padding:9px">Награды котлов</b><button class="x" style="margin-left:auto">Закрыть</button></div><div class="o-body">${PREW.map(([ic,t],i)=>`<div class="o-row2${i===P.b&&!P.done?' cur':''}"><span><b>Котёл ${i+1}</b> · зелий нужно: ${SIZES[i]}<br><small>${ic} ${t}</small></span><em>${i<P.b?'Получено':i===P.b&&!P.done?'Следующая':''}</em></div>`).join('')}</div>`;
   o.appendChild(m);m.querySelector('.x').onclick=()=>m.remove()}
  o.querySelector('.o-bar .x').onclick=()=>o.remove();
  o.addEventListener('click',e=>{const t=e.target.closest('[data-c]');if(t&&!t.disabled){place(+t.dataset.c);return}
   const sx=e.target.closest('[data-i]');if(sx&&!sx.disabled){unplace(+sx.dataset.i);return}if(e.target.closest('#pnx'))rewards()});
  render()}
 const potBtn=document.createElement('button');potBtn.id='oPotBtn';potBtn.type='button';potBtn.style.display='none';potBtn.innerHTML='<svg viewBox="0 0 220 180" width="44" height="36"><ellipse cx="110" cy="62" rx="78" ry="18" fill="#444"/><path d="M32 62c0 70 30 100 78 100s78-30 78-100z" fill="#2c2c3a"/><ellipse cx="110" cy="62" rx="70" ry="13" fill="#b07cff"/></svg><span></span>';document.body.appendChild(potBtn);potBtn.onclick=openPot;
-setInterval(()=>{const k=potKey(),show=!!k&&!!PF&&state==='menu'&&!$('overlay').hidden&&!$('scrMain').hidden&&!document.querySelector('#oPf,#oEvS,#oPot,#oAdm,#oReg,.o-anim');potBtn.style.display=show?'':'none';if(show){const P=pot();$$('span',potBtn).textContent=P.done?'Готово':'Зелий: '+P.n}},500);
+setInterval(()=>{const k=potKey(),show=!!k&&!!PF&&state==='menu'&&!$('overlay').hidden&&!$('scrMain').hidden&&!document.querySelector('#oPf,#oRt,#oEvS,#oPot,#oAdm,#oReg,.o-anim');potBtn.style.display=show?'':'none';if(show){const P=pot();$$('span',potBtn).textContent=P.done?'Готово':'Зелий: '+P.n}},500);
+
+/* ===== Награды после уровня: летят по главному экрану ===== */
+sfx.pop=()=>{tn(520,0,.12,'sine',.2,980);tn(1040,.06,.2,'triangle',.1)};
+sfx.whoosh=()=>tn(1500,0,.4,'sawtooth',.025,260);
+sfx.spark=()=>{tn(2600+Math.random()*900,0,.12,'sine',.04);tn(3400,.05,.1,'triangle',.025)};
+sfx.land=k=>{tn(900+k*70,0,.18,'sine',.09);tn(1500+k*90,.04,.14,'triangle',.05)};
+const plr=(n,a,b,c)=>n%10===1&&n%100!==11?a:n%10>=2&&n%10<=4&&(n%100<10||n%100>=20)?b:c;
+function sparkle(x,y,n,cols){cols=cols||['#ffffff','#fff1b8','#ffd166','#cfe9ff','#e6d0ff'];sfx.spark();
+ for(let i=0;i<n;i++){const d=document.createElement('i');d.className='o-spk';d.textContent=Math.random()<.5?'✦':'✧';d.style.cssText='left:'+x+'px;top:'+y+'px;color:'+cols[i%cols.length]+';font-size:'+(10+Math.random()*14)+'px';document.body.appendChild(d);
+  const a=Math.random()*6.283,r=16+Math.random()*50;
+  d.animate([{transform:'translate(-50%,-50%) scale(.2) rotate(0deg)',opacity:0},{opacity:1,offset:.25},{transform:`translate(calc(-50% + ${Math.cos(a)*r}px),calc(-50% + ${Math.sin(a)*r-14}px)) scale(1) rotate(${Math.random()*240-120}deg)`,opacity:0}],{duration:650+Math.random()*550,easing:'ease-out'}).onfinish=()=>d.remove()}}
+const midPt=()=>({x:innerWidth/2,y:innerHeight*.42});
+const ctr=e=>{const r=e&&e.getBoundingClientRect();return r&&r.width?{x:r.left+r.width/2,y:r.top+r.height/2}:null};
+function flyIcons(ic,from,to,k,onLand){sfx.whoosh();return new Promise(done=>{let landed=0;
+ for(let i=0;i<k;i++){const el=document.createElement('span');el.className='o-fi2';el.textContent=ic;document.body.appendChild(el);
+  const c1=from.x+(Math.random()-.5)*200,c2=Math.min(from.y,to.y)-50-Math.random()*100,fr=[];
+  for(let j=0;j<=14;j++){const t=j/14,u=1-t,sc=t<.2?.6+t*3:1.2-(t-.2)*.85;fr.push({transform:`translate(${u*u*from.x+2*u*t*c1+t*t*to.x}px,${u*u*from.y+2*u*t*c2+t*t*to.y}px) translate(-50%,-50%) scale(${sc})`,opacity:j===0?0:1})}
+  el.animate(fr,{duration:760+Math.random()*260,delay:i*75,easing:'cubic-bezier(.45,.05,.55,.95)',fill:'both'}).onfinish=()=>{el.remove();landed++;sfx.land(landed);sparkle(to.x,to.y,5);onLand&&onLand(landed,k);if(landed===k)setTimeout(done,200)}}})}
+let seqBusy=false;
+async function rewardSeq(){
+ if(seqBusy)return;const coins=pendingFly,pts=pendingPts,pot=window.__pendPot||0;
+ if(!coins&&!pts&&!pot){return}
+ seqBusy=true;window.__pendPot=0;
+ const lay=document.createElement('div');lay.id='oSeq';document.body.appendChild(lay);
+ const big=(ic,txt,col)=>{const w=document.createElement('div');w.className='o-sq';w.innerHTML='<div class="o-sq-t"></div><div class="o-sq-i"></div>';w.firstChild.textContent=txt;w.firstChild.style.color=col;w.lastChild.textContent=ic;lay.appendChild(w);
+  w.animate([{transform:'translate(-50%,-50%) scale(.3)',opacity:0},{transform:'translate(-50%,-50%) scale(1.15)',opacity:1,offset:.6},{transform:'translate(-50%,-50%) scale(1)',opacity:1}],{duration:480,easing:'ease-out',fill:'both'});sfx.pop();const m=midPt();sparkle(m.x,m.y+10,10);return w};
+ const hide=w=>w.animate([{opacity:1},{opacity:0,transform:'translate(-50%,-50%) scale(.6)'}],{duration:260,fill:'forwards'}).finished.then(()=>w.remove());
+ try{
+  try{wake()}catch(e){}
+  await sl(300);
+  if(coins){const w=big('🪙','+'+coins+' '+plr(coins,'монета','монеты','монет'),'#ffd166');await sl(950);const r=w.lastChild.getBoundingClientRect();hide(w);await _fc(r);await sl(250)}
+  if(pts){const w=big('⭐','+'+pts+' '+plr(pts,'очко','очка','очков'),'#8fd0ff');await sl(950);const from=ctr(w.lastChild)||midPt(),nb=nav.querySelector('[data-n=rating]'),to=ctr(nb)||{x:innerWidth/2,y:innerHeight-30};hide(w);
+   await flyIcons('★',from,to,Math.min(12,Math.max(5,Math.ceil(pts/6))),()=>{if(nb)nb.animate([{transform:'scale(1.25)'},{transform:'scale(1)'}],{duration:260})});pendingPts=0;shownPts=PF?PF.pts:0;await sl(250)}
+  if(pot){const w=big('🧪','+'+pot+' '+plr(pot,'зелье','зелья','зелий'),'#c9a6ff');await sl(950);const from=ctr(w.lastChild)||midPt();let to=null;
+   for(let i=0;i<10&&!to;i++){to=potBtn.style.display!=='none'?ctr(potBtn):null;if(!to)await sl(120)}to=to||{x:innerWidth-60,y:140};hide(w);
+   await flyIcons('🧪',from,to,Math.min(8,pot+3),()=>{potBtn.animate([{transform:'scale(1.2)'},{transform:'scale(1)'}],{duration:260})});sparkle(to.x,to.y,16);await sl(200)}
+ }finally{pendingPts=0;if(PF)shownPts=PF.pts;lay.remove();seqBusy=false}}
+window.__rewardSeq=rewardSeq;
+const st6=document.createElement('style');st6.textContent=`
+#oSeq{position:fixed;inset:0;z-index:480;background:radial-gradient(circle at 50% 42%,rgba(20,10,50,.55),rgba(5,3,20,.18));animation:o-rise .25s}
+.o-sq{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);text-align:center;pointer-events:none}
+.o-sq-t{font:900 34px system-ui,sans-serif;text-shadow:0 3px 14px #000b;margin-bottom:4px;white-space:nowrap}
+.o-sq-i{font-size:108px;line-height:1.1;filter:drop-shadow(0 0 28px rgba(255,209,102,.75));animation:o-float 1.4s ease-in-out infinite}
+.o-fi2{position:fixed;left:0;top:0;z-index:490;pointer-events:none;font-size:32px;filter:drop-shadow(0 0 8px rgba(255,255,255,.6))}
+.o-spk{position:fixed;z-index:495;pointer-events:none;text-shadow:0 0 8px currentColor}
+#oRQ{color:#c9a6ff}`;document.head.appendChild(st6);
 
 })();
 
