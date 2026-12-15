@@ -588,6 +588,10 @@ async function rebuildAudio(){
     gA=A.currentTime;
   }finally{rebuilding=false}
 }
+window.__audioOk=()=>!!A&&A.state==='running'&&!rebuilding;
+{const st=document.createElement('style');st.textContent='#oSnd{position:fixed;left:50%;top:64px;transform:translateX(-50%);z-index:2000;padding:10px 16px;border-radius:14px;background:rgba(255,209,102,.95);color:#4a2a00;font:800 14px system-ui;pointer-events:none;text-align:center;max-width:86vw;box-shadow:0 4px 18px #0006}';document.head.appendChild(st)}
+setInterval(()=>{let e=document.getElementById('oSnd');if(A&&A.state!=='running'&&!rebuilding&&state==='play'&&!muted){if(!e){e=document.createElement('div');e.id='oSnd';e.textContent='Звук выключен. Коснись экрана, чтобы включить музыку';document.body.appendChild(e)}}else if(e)e.remove()},500);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&A&&A.state!=='running'&&!rebuilding&&state!=='paused')A.resume().catch(()=>{})});
 window.__audioKick=()=>{try{if(window.__muUsed&&A){window.__muUsed=false;return rebuildAudio()}initAudio();if(A.state!=='running')A.resume().catch(()=>{})}catch(e){}};
 addEventListener('pointerdown',()=>{if(A&&!rebuilding&&A.state!=='running')A.resume().catch(()=>{})},{capture:true});
 function gameBeat(dt){
@@ -1634,7 +1638,7 @@ $('instNow').onclick=async()=>{if(!deferredPrompt)return;const p=deferredPrompt;
 $('goInstall').onclick=showInstall;
 
 /* ---------------- REMINDERS (only in the installed app on your own site) ---------------- */
-if(HOSTED&&'serviceWorker' in navigator)navigator.serviceWorker.register('sw.js?v=11',{updateViaCache:'none'}).then(r=>{r.update&&r.update()}).catch(()=>{});
+if(HOSTED&&'serviceWorker' in navigator)navigator.serviceWorker.register('sw.js?v=12',{updateViaCache:'none'}).then(r=>{r.update&&r.update()}).catch(()=>{});
 function notePlayed(){if(!HOSTED||!('caches' in window))return;caches.open('orbita-state').then(c=>c.put(new URL('__last-play',location.href).href,new Response(String(Date.now())))).catch(()=>{})}
 $('goRemind').onclick=async()=>{
   let perm='denied';try{perm=await Notification.requestPermission()}catch(e){}
@@ -2216,7 +2220,7 @@ const stB=document.createElement('style');stB.textContent=`#oBan{position:fixed;
 .lb-c{width:100%;max-width:380px;text-align:center}.lb-c h3{margin:0;font-size:22px}.lb-t{opacity:.75;font-size:14px;margin:4px 0 10px}
 .lb-big{font-size:64px;font-weight:900;color:#ffd166;min-height:76px;line-height:76px}.lb-big.go{font-size:96px;color:#7ff0ff;animation:lbp 1s infinite}
 @keyframes lbp{0%{transform:scale(1.3);opacity:.4}100%{transform:scale(1);opacity:1}}
-.lb-s{font-size:14px;opacity:.9;margin:4px 0 14px;min-height:38px}.lb-sh{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-bottom:16px}
+.lb-s{font-size:14px;opacity:.9;margin:4px 0 14px;min-height:38px}.lb-h{font-size:14px;font-weight:800;color:#7ff0ff;margin:-6px 0 12px}.lb-sh{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-bottom:16px}
 .lb-p{width:88px;padding:6px 4px;border-radius:14px;background:rgba(255,255,255,.08);animation:lbb 2s ease-in-out infinite}.lb-p.me{background:rgba(127,240,255,.18)}.lb-p canvas{width:72px;height:54px}.lb-p b{display:block;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @keyframes lbb{50%{transform:translateY(-4px)}}.lb-b{display:flex;flex-direction:column;gap:8px}.lb-b button[hidden]{display:none}`;document.head.appendChild(stB);
 
@@ -2252,7 +2256,7 @@ async function openLobby(id,r){
  try{const tk=await pAuth(),a=Date.now(),res=await fetch(U('/rooms/'+id+'/j/'+PF.uid,'',tk),{method:'PUT',body:JSON.stringify({n:PF.nick,sk:save.skin,ts:{'.sv':'timestamp'}})}),d=await res.json(),b=Date.now();if(!res.ok||!d||!d.ts)throw new Error('x');L.off=d.ts-(a+b)/2;L.j[PF.uid]=d}
  catch(e){window.__lobby=null;toast('Не удалось войти в комнату. Проверь правила Firebase (README-ADMIN.txt)');return}
  const el=document.createElement('div');el.id='oLob';
- el.innerHTML=`<div class="lb-c"><h3></h3><div class="lb-t"></div><div class="lb-big"></div><div class="lb-s"></div><div class="lb-sh"></div><div class="lb-b"><button class="rt-btn" data-a="now" type="button" hidden>Начать сейчас</button><button class="rt-btn" data-a="solo" type="button" hidden>Играть одному</button><button class="rt-btn ghost" data-a="x" type="button">Выйти</button></div></div>`;
+ el.innerHTML=`<div class="lb-c"><h3></h3><div class="lb-t"></div><div class="lb-big"></div><div class="lb-s"></div><div class="lb-h" hidden>Коснись экрана, чтобы включить звук</div><div class="lb-sh"></div><div class="lb-b"><button class="rt-btn" data-a="now" type="button" hidden>Начать сейчас</button><button class="rt-btn" data-a="solo" type="button" hidden>Играть одному</button><button class="rt-btn ghost" data-a="x" type="button">Выйти</button></div></div>`;
  document.body.appendChild(el);const $l=s=>el.querySelector(s),sv=()=>Date.now()+L.off;
  $l('h3').textContent='Гонка: '+(r.hn?r.hn:'комната');$l('.lb-t').textContent=(r.t||'')+(DIFF[r.di]?' · '+DIFF[r.di].name:'');
  const leave=async del=>{if(L.dead)return;L.dead=true;clearInterval(L.iv);el.remove();if(window.__lobby===L)window.__lobby=null;window.__lobbyLeave=null;
@@ -2273,7 +2277,7 @@ async function openLobby(id,r){
   }catch(e){}finally{pb=false}};
  el.onclick=e=>{window.__audioKick&&window.__audioKick();const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;
   if(a==='x')leave();else if(a==='now'){if(fresh().length>=2)setSt(4000)}else if(a==='solo'){L.st=sv()+3000}};
- const tick=()=>{if(L.dead)return;const n=sv(),f=fresh(),big=$l('.lb-big'),stt=$l('.lb-s'),bn=$l('[data-a=now]'),bs=$l('[data-a=solo]');drawShips();
+ const tick=()=>{if(L.dead)return;const n=sv(),f=fresh(),big=$l('.lb-big'),stt=$l('.lb-s'),bn=$l('[data-a=now]'),bs=$l('[data-a=solo]');drawShips();$l('.lb-h').hidden=!!(window.__audioOk&&window.__audioOk());
   if(L.st){const rem=L.st-n;if(rem<=0){if(!L.go){L.go=true;const R=L.r;leave(false);startRace(id,R.si,R.di,R.t)}return}
    const c=Math.ceil(rem/1000);if(big.textContent!==String(c)){big.textContent=c;if(c<=3)sfx.ding()}big.classList.add('go');stt.textContent='Все на старте! Гонка начнётся через…';bn.hidden=true;bs.hidden=true;return}
   const left=(L.r.ts||n)+(L.r.w||3e5)-n;bn.hidden=!(L.host===PF.uid&&f.length>=2);
