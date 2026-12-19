@@ -1669,7 +1669,7 @@ $('instNow').onclick=async()=>{if(!deferredPrompt)return;const p=deferredPrompt;
 $('goInstall').onclick=showInstall;
 
 /* ---------------- REMINDERS (only in the installed app on your own site) ---------------- */
-if(HOSTED&&'serviceWorker' in navigator)navigator.serviceWorker.register('sw.js?v=17',{updateViaCache:'none'}).then(r=>{r.update&&r.update()}).catch(()=>{});
+if(HOSTED&&'serviceWorker' in navigator)navigator.serviceWorker.register('sw.js?v=18',{updateViaCache:'none'}).then(r=>{r.update&&r.update()}).catch(()=>{});
 function notePlayed(){if(!HOSTED||!('caches' in window))return;caches.open('orbita-state').then(c=>c.put(new URL('__last-play',location.href).href,new Response(String(Date.now())))).catch(()=>{})}
 $('goRemind').onclick=async()=>{
   let perm='denied';try{perm=await Notification.requestPermission()}catch(e){}
@@ -2490,7 +2490,8 @@ function flyPts(){const n=pendingPts;if(!n||!PF)return Promise.resolve();const s
   for(let j=0;j<=12;j++){const t=j/12,u=1-t;fr.push({transform:`translate(${u*u*sx+2*u*t*c1+t*t*ex}px,${u*u*sy+2*u*t*c2+t*t*ey}px) scale(${t<.25?.6+t*2.4:1.2-(t-.25)*.8})`,opacity:j===0?0:1})}
   el.animate(fr,{duration:780+Math.random()*220,delay:i*60,easing:'cubic-bezier(.45,.05,.55,.95)',fill:'both'}).onfinish=()=>{el.remove();shownPts=Math.min(PF.pts,shownPts+share);wp.animate([{transform:'scale(1.18)'},{transform:'scale(1)'}],{duration:200});tn(1500+landed*50,0,.15,'sine',.06);if(++landed===k){pendingPts=0;shownPts=PF.pts;setTimeout(done,180)}}}})}
 const rq=document.createElement('div');rq.className='reward';rq.id='oRQ';rq.hidden=true;rq.innerHTML='<span style="width:38px;height:44px;display:grid;place-items:center"><span class="pt-bt" style="--c:#b07cff;transform:scale(.62)"><i></i></span></span><span id="oRQv"></span>';rp.insertAdjacentElement('afterend',rq);
-const _sm2=showMenu;showMenu=function(t,x,b,o){_sm2(t,x,b,o);o=o||{};const n=window.__pendPot||0;if(n>0&&o.reward!=null){$('oRQv').textContent='+'+n+' '+(n===1?'зелье':n<5?'зелья':'зелий');rq.hidden=false}else rq.hidden=true};
+const rk=document.createElement('div');rk.className='reward';rk.id='oRK';rk.hidden=true;rk.innerHTML='<span id="oRKi" style="width:38px;height:44px;display:grid;place-items:center"></span><span id="oRKv"></span>';rq.insertAdjacentElement('afterend',rk);
+const _sm2=showMenu;showMenu=function(t,x,b,o){_sm2(t,x,b,o);o=o||{};const n=window.__pendPot||0;if(n>0&&o.reward!=null){$('oRQv').textContent='+'+n+' '+(n===1?'зелье':n<5?'зелья':'зелий');rq.hidden=false}else rq.hidden=true;const nk=window.__pendKey||0;if(nk>0&&o.reward!=null){try{$('oRKi').innerHTML=invIcon('key',34);$('oRKv').textContent='+'+nk+' '+plr(nk,'ключ','ключа','ключей');rk.hidden=false}catch(e){rk.hidden=true}}else rk.hidden=true};
 const _fc=flyCoins;flyCoins=function(){return Promise.all([_fc(),flyPts()]).then(()=>{})};
 
 /* ===== Нижнее меню и аватар в углу ===== */
@@ -2676,7 +2677,7 @@ const potLeft=()=>{const w=new Date().getDay();return w===5?4:w===6?3:w===0?2:1}
 function pot(){const k=potKey();let P=null;try{P=JSON.parse(LS('o_pt'))}catch(e){}if(!P||P.k!==k)P={k,n:0,b:0,done:false};return P}
 const savePot=P=>{LS('o_pt',JSON.stringify(P));saveAll()};
 function potEarn(win,flaw){if(!win||!potKey()||!PF)return;const P=pot();if(P.done)return;const n=flaw?2:1;P.n+=n;savePot(P);window.__pendPot=(window.__pendPot||0)+n}
-function givePotRew(i){const w=PREW[Math.min(i,PREW.length-1)][2];PF.inv=PF.inv||{};
+function givePotRew(i){if(1){const r=PREW[Math.min(i,PREW.length-1)];queueReward(Object.assign({},r[2]),'Котёл · награда');return r[1]}const w=PREW[Math.min(i,PREW.length-1)][2];PF.inv=PF.inv||{};
  if(w.c)addDirect(w.c);if(w.p){PF.pts+=w.p;PF.wk+=w.p}const it=[];for(const k of['shield','magnet','x2','life','hammer'])if(w[k]){PF.inv[k]=(PF.inv[k]||0)+w[k];it.push({k,n:w[k]})}if(it.length)gainInv(it);return PREW[Math.min(i,PREW.length-1)][1]}
 const shuf=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 function shatter(el,col){
@@ -2750,9 +2751,9 @@ function flyIcons(ic,from,to,k,onLand){sfx.whoosh();return new Promise(done=>{le
   el.animate(fr,{duration:760+Math.random()*260,delay:i*75,easing:'cubic-bezier(.45,.05,.55,.95)',fill:'both'}).onfinish=()=>{el.remove();landed++;sfx.land(landed);sparkle(to.x,to.y,5);onLand&&onLand(landed,k);if(landed===k)setTimeout(done,200)}}})}
 let seqBusy=false;
 async function rewardSeq(){
- if(seqBusy)return;const coins=pendingFly,pts=pendingPts,pot=window.__pendPot||0;
- if(!coins&&!pts&&!pot){return}
- seqBusy=true;window.__pendPot=0;
+ if(seqBusy)return;if(!seqOK())return;const coins=pendingFly,pts=pendingPts,pot=window.__pendPot||0,key=window.__pendKey||0;
+ if(!coins&&!pts&&!pot&&!key){return}
+ seqBusy=true;window.__pendPot=0;window.__pendKey=0;
  const lay=document.createElement('div');lay.id='oSeq';document.body.appendChild(lay);
  const big=(ic,txt,col)=>{const w=document.createElement('div');w.className='o-sq';w.innerHTML='<div class="o-sq-t"></div><div class="o-sq-i"></div>';w.firstChild.textContent=txt;w.firstChild.style.color=col;w.lastChild.innerHTML=ic;lay.appendChild(w);
   w.animate([{transform:'translate(-50%,-50%) scale(.3)',opacity:0},{transform:'translate(-50%,-50%) scale(1.15)',opacity:1,offset:.6},{transform:'translate(-50%,-50%) scale(1)',opacity:1}],{duration:480,easing:'ease-out',fill:'both'});sfx.pop();const m=midPt();sparkle(m.x,m.y+10,10);return w};
@@ -2772,6 +2773,8 @@ async function rewardSeq(){
   if(pot){const w=big('<span class="pt-bt" style="--c:#b07cff;transform:scale(2.3);margin-top:22px"><i></i></span>','+'+pot+' '+plr(pot,'зелье','зелья','зелий'),'#c9a6ff');await sl(950);const from=ctr(w.lastChild)||midPt();let to=null;
    for(let i=0;i<10&&!to;i++){to=potBtn.style.display!=='none'?ctr(potBtn):null;if(!to)await sl(120)}to=to||{x:innerWidth-60,y:140};hide(w);
    await flyIcons('<span class="pt-bt" style="--c:#b07cff;transform:scale(.6)"><i></i></span>',from,to,Math.min(8,pot+3),()=>{potBtn.animate([{transform:'scale(1.2)'},{transform:'scale(1)'}],{duration:260})});sparkle(to.x,to.y,16);await sl(200)}
+ if(key){const w=big(invIcon('key',108),'+'+key+' '+plr(key,'ключ','ключа','ключей'),'#ffd166');await sl(950);const from=ctr(w.lastChild)||midPt();let to=null;for(let i=0;i<10&&!to;i++){to=passBtn&&passBtn.style.display!=='none'?ctr(passBtn):null;if(!to)await sl(120)}to=to||{x:innerWidth-50,y:innerHeight*.45};hide(w);
+   await flyIcons(invIcon('key',30),from,to,Math.min(6,key+2),()=>{passBtn.animate([{transform:'scale(1.2)'},{transform:'scale(1)'}],{duration:260})});sparkle(to.x,to.y,14);await sl(200)}
  }finally{pendingPts=0;if(PF)shownPts=PF.pts;lay.remove();seqBusy=false;if(pendingFly&&state==='menu')setTimeout(rewardSeq,400)}}
 window.__rewardSeq=rewardSeq;
 
@@ -2786,9 +2789,12 @@ const INVI={
  key:['Ключ','#ffd166','<circle cx="15" cy="24" r="10" fill="#ffc83d" stroke="#fff3c0" stroke-width="2.5"/><circle cx="15" cy="24" r="3.6" fill="#4a2a00"/><path d="M25 24 H43 M36 24 V32 M42 24 V30" stroke="#ffc83d" stroke-width="5" stroke-linecap="round" fill="none"/>']};
 const invIcon=(k,sz)=>`<svg viewBox="0 0 48 48" width="${sz}" height="${sz}">${INVI[k][2]}</svg>`;
 let gainQ=[],gainBusy=false;
+const mainFree=()=>state==='menu'&&!$('overlay').hidden&&!$('scrMain').hidden&&!document.querySelector('#oPf,#oRt,#oEvS,#oPot,#oAdm,#oReg,#oAdv,#oPass,#oAl,#oAlR,#oLob,#oRev,.o-anim');
+const seqOK=()=>mainFree()&&!(PF&&PF.al&&PF.al.show);
+setInterval(()=>{if(!PF||seqBusy)return;if((pendingFly||pendingPts||window.__pendPot||window.__pendKey)&&$('card').hidden&&seqOK())rewardSeq()},800);
 function gainInv(items){gainQ.push(...items);if(!gainBusy)runGain()}
 async function runGain(){gainBusy=true;
- try{while(gainQ.length){while(seqBusy||pendingFly>0||pendingPts>0||$('card').hidden===false)await sl(250);const it=gainQ.shift(),d=INVI[it.k];if(!d)continue;
+ try{while(gainQ.length){while(seqBusy||pendingFly>0||pendingPts>0||$('card').hidden===false||!seqOK())await sl(250);const it=gainQ.shift(),d=INVI[it.k];if(!d)continue;
   const w=document.createElement('div');w.className='o-gn';w.innerHTML=`<div class="o-gn-i">${invIcon(it.k,92)}</div><div class="o-gn-t"></div>`;const tt=w.querySelector('.o-gn-t');tt.textContent='+'+it.n+' '+d[0];tt.style.color=d[1];
   document.body.appendChild(w);sfx.pop();const m=midPt();sparkle(m.x,m.y,12);
   w.animate([{transform:'translate(-50%,-50%) scale(.3)',opacity:0},{transform:'translate(-50%,-50%) scale(1.12)',opacity:1,offset:.6},{transform:'translate(-50%,-50%) scale(1)',opacity:1}],{duration:460,easing:'ease-out',fill:'both'});
@@ -2869,7 +2875,7 @@ const PASS=[{c:100},{shield:1},{c:150},{magnet:1},{x2:1},{p:200},{c:250,life:1},
 const passCost=i=>i===0?0:1+Math.floor((i-1)/4);
 function psO(){const m=monKey();if(!PF.ps||PF.ps.m!==m)PF.ps={m,e:0,o:[]};PF.ps.o=PF.ps.o||[];return PF.ps}
 const psKeys=()=>{const P=psO();return (P.e||0)-P.o.reduce((a,i)=>a+passCost(i),0)};
-function passWin(win){if(!win||!PF)return;const P=psO();P.e=(P.e||0)+1;savePF();gainInv([{k:'key',n:1,t:'oPassBtn'}])}
+function passWin(win){if(!win||!PF)return;const P=psO();P.e=(P.e||0)+1;savePF();window.__pendKey=(window.__pendKey||0)+1}
 function daysLeftM(){const d=new Date(),e=new Date(d.getFullYear(),d.getMonth()+1,1),ms=e-d;return Math.floor(ms/864e5)+'д '+Math.floor(ms%864e5/36e5)+'ч'}
 function openPass(){if(document.getElementById('oPass')||!PF)return;const P=psO(),e=document.createElement('div');e.id='oPass';
  e.innerHTML=`<button class="ad-x" type="button">×</button><div class="ps-c"><h2></h2><div class="ps-s">Проходи уровни, получай ключи и открывай награды. Чем дальше, тем круче</div><div class="ps-top"><div class="ps-k"></div><div class="ps-t"></div></div><div class="ps-l"></div></div>`;
@@ -2905,21 +2911,22 @@ const AL_SY=['зор','кси','ва','нук','тра','мик','лу','оз','
 function alBots(seed){const r=mul32(seed),b=[];for(let i=0;i<99;i++){const a=AL_SY[Math.floor(r()*16)],c=AL_SY[Math.floor(r()*16)],d=r()<.4?String(Math.floor(r()*90)+10):'';b.push({n:(a[0].toUpperCase()+a.slice(1)+c+d).slice(0,12),h:Math.floor(r()*360),v:Math.floor(r()*4),a:Math.floor(r()*24),f:r()<.2?1+Math.floor(r()*3):0})}return{bots:b,w:3+Math.floor(r()*36)}}
 function alienSVG(h,sz,v){h=h==null?120:h;v=v||0;const sk=`hsl(${h},60%,55%)`,dk=`hsl(${h},60%,35%)`;return `<svg viewBox="0 0 64 64" width="${sz}" height="${sz}"><circle cx="32" cy="32" r="31" fill="hsl(${(h+180)%360},40%,22%)"/>${v===1?`<path d="M20 14 L16 4 M44 14 L48 4" stroke="${dk}" stroke-width="3" stroke-linecap="round"/><circle cx="16" cy="4" r="3" fill="#ffd166"/><circle cx="48" cy="4" r="3" fill="#ffd166"/>`:v===2?`<path d="M32 12 V3" stroke="${dk}" stroke-width="3" stroke-linecap="round"/><circle cx="32" cy="3" r="3.5" fill="#ff5ac8"/>`:''}<ellipse cx="32" cy="35" rx="20" ry="23" fill="${sk}" stroke="${dk}" stroke-width="2"/>${v===3?'<circle cx="32" cy="24" r="6" fill="#fff"/><circle cx="32" cy="24" r="3" fill="#111"/>':''}<ellipse cx="22" cy="36" rx="7" ry="10" fill="#10081e" transform="rotate(-18 22 36)"/><ellipse cx="42" cy="36" rx="7" ry="10" fill="#10081e" transform="rotate(18 42 36)"/><circle cx="20" cy="32" r="2.2" fill="#fff"/><circle cx="40" cy="32" r="2.2" fill="#fff"/><path d="M26 50 Q32 54 38 50" stroke="${dk}" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg>`}
 const ufoSVG=(sz,lit)=>`<svg viewBox="0 0 64 40" width="${sz}" height="${sz*.625}"><ellipse cx="32" cy="14" rx="13" ry="11" fill="${lit?'#9ff5ff':'#4a5a7a'}" opacity=".85"/><ellipse cx="32" cy="24" rx="30" ry="9" fill="${lit?'#7a8cff':'#3a3f66'}" stroke="${lit?'#e0e6ff':'#6a7096'}" stroke-width="2"/><circle cx="14" cy="25" r="2.5" fill="${lit?'#ffd166':'#70789e'}"/><circle cx="32" cy="28" r="2.5" fill="${lit?'#ffd166':'#70789e'}"/><circle cx="50" cy="25" r="2.5" fill="${lit?'#ffd166':'#70789e'}"/></svg>`;
-function alienHit(){if(!PF||window.__race||state!=='play')return;const A=alO();if(A.cd>now()||A.n<=0)return;A.fell=A.n;A.n=0;A.cd=now()+AL_CD;savePF();pushProg&&pushProg();top('Ошибка! Пришельцы тебя поймали. Новая попытка через 30 минут','#ff5470',4500)}
-function alienDone(win,flaw){if(!PF||window.__race)return;const A=alO();if(A.cd>now()||A.res)return;
+function alienHit(){if(!PF||window.__race||state!=='play')return;const A=alO();if(!A.on||A.cd>now()||A.res)return;A.fl={from:A.n};A.n=0;A.on=0;A.cd=now()+AL_CD;A.show=1;savePF();pushProg&&pushProg();return;top('Ошибка! Пришельцы тебя поймали. Новая попытка через 30 минут','#ff5470',4500)}
+function alienDone(win,flaw){if(!PF||window.__race)return;const A=alO();if(!A.on||A.cd>now()||A.res)return;
  if(!win||!flaw){if(win&&!flaw){} return}
- A.n++;savePF();
- if(A.n>=AL_N){const B=alBots(A.seed),W=B.w+1,share=Math.floor(AL_PRIZE/W);A.res={w:W,share,seed:A.seed};A.n=0}else top('Пришельцы: уровень '+A.n+' из '+AL_N+' пройден без ошибок','#7ff0ff',3500)}
+ A.n++;A.show=1;savePF();
+ if(A.n>=AL_N){A.n=AL_N;const B=alBots(A.seed),W=B.w+1,share=Math.floor(AL_PRIZE/W);A.res={w:W,share,seed:A.seed};A.on=0}}
 function alResult(){const A=alO(),R=A.res;if(!R||document.getElementById('oAlR'))return;const B=alBots(R.seed),e=document.createElement('div');e.id='oAlR';
  e.innerHTML=`<div class="al-rc"><h2>Побег удался!</h2><div class="al-big">${avH(PF.av,84,PF.fr)}</div><div class="al-w">Победили: <b>${R.w}</b> из 100</div><div class="al-m">Приз ${AL_PRIZE.toLocaleString('ru')} монет делится поровну</div><div class="al-sh"><span class="c3d lg"><i></i></span><b>+${R.share.toLocaleString('ru')}</b></div><div class="al-av">${B.bots.slice(0,B.w).slice(0,14).map(b=>avH(b.a,30,b.f)).join('')}</div><button class="rt-btn" type="button">Забрать</button></div>`;
  document.body.appendChild(e);sfx.ding();const mm=midPt();for(let i=0;i<5;i++)setTimeout(()=>sparkle(mm.x+(Math.random()-.5)*220,mm.y+(Math.random()-.5)*160,14),i*200);
- e.querySelector('button').onclick=()=>{e.remove();A.res=null;A.seed=Math.floor(Math.random()*1e9);savePF();queueReward({c:R.share},'Побег удался!')}}
+ e.querySelector('button').onclick=()=>{e.remove();A.res=null;A.n=0;A.seen=0;A.on=0;A.seed=Math.floor(Math.random()*1e9);savePF();queueReward({c:R.share},'Побег удался!')}}
 function alAlive(seed,k){const B=alBots(seed),W=B.w+1,r=mul32((seed^0x9e3779b9)>>>0),f=[0,.3,.5,.66,.8,.9,.96,1],j=f.map((v,i)=>i===0||i===7?v:Math.min(.99,Math.max(.05,v+(r()-.5)*.1)));j.sort((x,y)=>x-y);return Math.round(100-(100-W)*j[Math.max(0,Math.min(7,k))])}
 const AL_X=[50,26,70,30,68,32,64,50],AL_GAP=84,AL_B0=34;
 const platSVG=(w,st)=>{const lit=st==='cur',fin=st==='fin',c1=fin?'#ffd166':lit?'#7ff0ff':'#8a93c9',c2=fin?'#a8670a':lit?'#1b8aa8':'#454c7a',c3=fin?'#5a3706':lit?'#0b3a52':'#252a4d';
  return `<svg viewBox="0 0 120 56" width="${w}" height="${w*.467}" class="al-pl-s"><defs><radialGradient id="g${st}" cx="50%" cy="30%" r="70%"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></radialGradient></defs><path d="M8 24 Q10 52 60 54 Q110 52 112 24 Z" fill="${c3}"/><path d="M26 44 L22 54 M60 50 L58 58 M94 44 L98 54" stroke="${c3}" stroke-width="4" stroke-linecap="round"/><ellipse cx="60" cy="24" rx="54" ry="20" fill="url(#g${st})" stroke="${c1}" stroke-width="2"/><ellipse cx="60" cy="22" rx="40" ry="12" fill="rgba(255,255,255,${lit||fin?.28:.14})"/>${lit?'<ellipse cx="60" cy="24" rx="58" ry="23" fill="none" stroke="#7ff0ff" stroke-width="2" opacity=".6"/>':''}<circle cx="34" cy="26" r="3" fill="${c1}" opacity=".7"/><circle cx="88" cy="22" r="2.4" fill="${c1}" opacity=".7"/><circle cx="70" cy="32" r="2" fill="${c1}" opacity=".6"/></svg>`};
-function openAlien(){if(document.getElementById('oAl')||!PF)return;const A=alO(),B=alBots(A.seed),e=document.createElement('div');e.id='oAl';
- const left0=A.cd-now(),fell=!!A.fell,n=left0>0?0:A.n,prev=Math.min(A.seen||0,7),from=fell?A.fell:(prev<n?prev:n);
+function openAlien(auto){try{openAlien0(auto)}catch(err){console.error(err);const x=document.getElementById('oAl');x&&x.remove();try{PF.al=null;savePF();openAlien0(false)}catch(e2){}}}
+function openAlien0(auto){if(document.getElementById('oAl')||!PF)return;const A=alO();if(A.n>=AL_N&&!A.res)A.n=0;const B=alBots(A.seed),e=document.createElement('div');e.id='oAl';
+ const left0=A.cd-now(),fell=!!A.fl,n=left0>0?0:A.n,prev=Math.min(A.seen||0,7),from=fell?A.fl.from:(prev<n?prev:n);
  let sn='';for(let i=0;i<40;i++)sn+=`<i style="left:${Math.random()*100}%;top:${Math.random()*100}%;opacity:${.3+Math.random()*.6};width:${1+Math.random()*2}px;height:${1+Math.random()*2}px"></i>`;
  e.innerHTML=`<div class="al-st2">${sn}</div><button class="ad-x" type="button">×</button>
  <div class="al-hd"><h2>Побег от пришельцев</h2><div class="al-sub">Пройди 7 уровней без единой ошибки, чтобы получить приз</div><div class="al-chips"><div class="al-chip"><small>Уровни</small><b class="al-n"></b></div><div class="al-chip"><small>Игроки</small><b class="al-pl"></b></div></div><div class="al-cdw"></div></div>
@@ -2944,24 +2951,31 @@ function openAlien(){if(document.getElementById('oAl')||!PF)return;const A=alO()
  const faller=(i,dx,dy,hue,v,sz,dl)=>{const f=document.createElement('div');f.className='al-fl';f.innerHTML=avH(v,sz,0);const p=pos(i);f.style.left='calc('+p.x+'% + '+dx+'px)';f.style.top=(p.y-26+dy)+'px';inn.appendChild(f);f.animate([{transform:'translateY(0) rotate(0)',opacity:1},{transform:'translateY(70px) rotate(25deg)',opacity:1,offset:.25},{transform:'translateY(420px) rotate(220deg) scale(.5)',opacity:0}],{duration:1500,delay:dl,easing:'cubic-bezier(.4,0,.9,.6)',fill:'both'}).finished.then(()=>f.remove())};
  const breakPlat=i=>{const d=els[i];d.classList.add('brk');d.animate([{transform:'translate(-50%,0) rotate(0)'},{transform:'translate(-50%,4px) rotate(-2deg)',offset:.2},{transform:'translate(-50%,30px) rotate(10deg)',opacity:.3,offset:1}],{duration:900,delay:300,fill:'forwards'})};
  const run=async()=>{await sl(500);
-  if(fell){breakPlat(from);sfx.land&&sfx.land();faller(from,-18,0,0,PF.av,50,300);meE.style.opacity=0;for(let k=0;k<4;k++)faller(from,(k-1.5)*26,0,0,B.bots[k].a,30,200+k*120);A.fell=0;A.seen=0;savePF();await sl(1600);e.querySelector('.al-sub').textContent='Ты упал! Пришельцы поймали тебя';e.querySelector('.al-sub').style.color='#ff8a9b';return}
-  if(prev<n){const lost=alive(prev)-alive(n),a0=pos(prev),a1=pos(n),dxp=(a1.x-a0.x)/100*inn.clientWidth;
-   for(let k=0;k<Math.min(lost,12);k++)faller(prev,Math.round((Math.random()-.5)*90),0,0,B.bots[(k*5+prev)%99].a,28,k*90);
-   crowd.innerHTML='';meE.animate([{transform:'translate(-50%,0)'},{transform:'translate(-50%,-70px) scale(1.15)',offset:.5},{transform:'translate(-50%,0)'}],{duration:900,easing:'ease-in-out'});
-   place(meE,n,-18,0);meE.animate([{transform:`translate(calc(-50% + ${-dxp}px),${(a0.y-a1.y)}px)`},{transform:`translate(calc(-50% + ${-dxp*.5}px),${(a0.y-a1.y)*.5-60}px) scale(1.15)`,offset:.5},{transform:'translate(-50%,0)'}],{duration:900,easing:'ease-in-out'});sfx.pop();
-   await sl(700);breakPlat(prev);await sl(700);mark(n);setCrowd(n,alive(n));status();A.seen=n;savePF();return}
+  if(fell){breakPlat(from);sfx.land&&sfx.land();faller(from,-18,0,0,PF.av,50,300);meE.style.opacity=0;for(let k=0;k<4;k++)faller(from,(k-1.5)*26,0,0,B.bots[k].a,30,200+k*120);A.fl=null;A.seen=0;savePF();await sl(1600);e.querySelector('.al-sub').textContent='Ты упал! Пришельцы поймали тебя';e.querySelector('.al-sub').style.color='#ff8a9b';return}
+  if(prev<n){const a0=pos(prev),a1=pos(n),dxp=(a1.x-a0.x)/100*inn.clientWidth,dyp=a0.y-a1.y;
+   const olds=[...crowd.children],oR=olds.map(c=>c.getBoundingClientRect());crowd.innerHTML='';setCrowd(n,alive(n));const news=[...crowd.children];
+   const ie=inn.getBoundingClientRect();
+   news.forEach((c,k)=>{const r0=oR[k];if(!r0)return;const r1=c.getBoundingClientRect(),dx=r0.left-r1.left,dy=r0.top-r1.top;c.animate([{transform:`translate(calc(-50% + ${dx}px),${dy}px)`},{transform:`translate(calc(-50% + ${dx*.5}px),${dy*.5-60}px) scale(1.1)`,offset:.5},{transform:'translate(-50%,0)'}],{duration:900,delay:k*50,easing:'ease-in-out',fill:'backwards'})});
+   olds.slice(news.length).forEach((c,k)=>{const r0=oR[news.length+k],f=document.createElement('div');f.className='al-fl';f.innerHTML=c.innerHTML;f.style.left=(r0.left-ie.left+r0.width/2)+'px';f.style.top=(r0.top-ie.top)+'px';inn.appendChild(f);f.animate([{transform:'translateY(0) rotate(0)',opacity:1},{transform:'translateY(420px) rotate(200deg) scale(.5)',opacity:0}],{duration:1400,delay:k*80,easing:'cubic-bezier(.4,0,.9,.6)',fill:'both'}).finished.then(()=>f.remove())});
+   meE.animate([{transform:`translate(calc(-50% + ${-dxp}px),${dyp}px)`},{transform:`translate(calc(-50% + ${-dxp*.5}px),${dyp*.5-60}px) scale(1.15)`,offset:.5},{transform:'translate(-50%,0)'}],{duration:900,easing:'ease-in-out'});
+   place(meE,n,-18,0);sfx.pop();
+   await sl(700);breakPlat(prev);await sl(700);mark(n);status();A.seen=n;savePF();return}
   A.seen=n;savePF()};
- run();setTimeout(()=>{const t=els[Math.min(7,at+1)];if(t)t.scrollIntoView({block:'center'})},60);
+ const pl0=e.querySelector('.al-play');
+ if(auto){e.querySelector('.ad-x').style.display='none';pl0.style.display='none';e.querySelector('.al-r').style.display='none';const tp=document.createElement('div');tp.textContent='Нажми, чтобы продолжить';tp.style.cssText='opacity:0;transition:opacity .5s;padding:16px;font-size:17px;color:#cfd6ff';e.querySelector('.al-ft').appendChild(tp);window.__alCont=()=>{tp.style.opacity=1;tp.style.animation='rv-p 1.3s infinite';e.onclick=()=>{A.show=0;savePF();e.remove()}}}
+ else if(!A.on&&left0<=0&&!A.res)pl0.textContent='Старт';
+ run().then(()=>{if(auto)window.__alCont()});setTimeout(()=>{const t=els[Math.min(7,at+1)];if(t)t.scrollIntoView({block:'center'})},60);
  const iv=setInterval(()=>{if(!e.isConnected){clearInterval(iv);return}status()},1000);
- e.querySelector('.ad-x').onclick=()=>e.remove();e.querySelector('.al-play').onclick=()=>{if(A.cd>now())return;e.remove();$('goLib').click()}}
+ e.querySelector('.ad-x').onclick=()=>e.remove();e.querySelector('.al-play').onclick=()=>{if(A.cd>now())return;if(!A.on&&!A.res){A.on=1;A.n=0;A.seen=0;A.show=0;savePF();pushProg&&pushProg();e.remove();top('Побег начался! Проходи уровни без ошибок','#7ff0ff',3500);return}e.remove();$('goLib').click()}}
 window.__alT={done:alienDone,A:alO,pass:passWin};
 const alBtn=document.createElement('button');alBtn.id='oAlBtn';alBtn.type='button';alBtn.className='o-rbtn';alBtn.style.display='none';
-alBtn.innerHTML=`<span class="al-bi"></span><span></span>`;alBtn.onclick=openAlien;document.body.appendChild(alBtn);
+alBtn.innerHTML=`<span class="al-bi"></span><span></span>`;alBtn.onclick=()=>openAlien(false);document.body.appendChild(alBtn);
 setInterval(()=>{const ok=!!PF&&state==='menu'&&!$('overlay').hidden&&!$('scrMain').hidden&&!document.querySelector('#oPf,#oRt,#oEvS,#oPot,#oAdm,#oReg,#oAdv,#oPass,#oAl,#oLob,#oRev,.o-anim');
  passBtn.style.display=alBtn.style.display=ok?'':'none';
- if(ok){const A=alO(),left=A.cd-now(),kk=PF.av+'|'+(PF.fr||0),bi=alBtn.firstChild;if(bi.dataset.k!==kk){bi.dataset.k=kk;bi.innerHTML=avH(PF.av,38,PF.fr)}alBtn.lastChild.textContent=left>0?Math.ceil(left/6e4)+' мин':'Пришельцы '+A.n+'/'+AL_N;passBtn.lastChild.previousSibling.textContent=psKeys()+' ключ.';
+ if(ok){const A=alO(),left=A.cd-now(),kk=PF.av+'|'+(PF.fr||0),bi=alBtn.firstChild;if(bi.dataset.k!==kk){bi.dataset.k=kk;bi.innerHTML=avH(PF.av,38,PF.fr)}alBtn.lastChild.textContent=left>0?Math.ceil(left/6e4)+' мин':A.on?'Пришельцы '+A.n+'/'+AL_N:'Пришельцы · старт';passBtn.lastChild.previousSibling.textContent=psKeys()+' ключ.';
   passBtn.classList.toggle('new',psKeys()>=passCost(Math.max(0,PASS.findIndex((_,i)=>!psO().o.includes(i)))));
-  if(A.res&&$('card').hidden&&!seqBusy&&!pendingFly&&!pendingPts&&!(PF.gq&&PF.gq.length)&&!document.querySelector('#oRev'))alResult()}},1000);
+  if(A.res&&!A.show&&$('card').hidden&&!seqBusy&&!pendingFly&&!pendingPts&&!(PF.gq&&PF.gq.length)&&!document.querySelector('#oRev'))alResult()}},1000);
+setInterval(()=>{if(!PF||!PF.al||!PF.al.show||document.getElementById('oAl')||seqBusy)return;if(mainFree()&&$('card').hidden)openAlien(true)},600);
 const stP=document.createElement('style');stP.textContent=`
 #oAl{display:flex;flex-direction:column;overflow:hidden}.al-st2{position:absolute;inset:0;pointer-events:none}.al-st2 i{position:absolute;border-radius:50%;background:#fff}
 .al-hd{position:relative;z-index:2;padding:calc(12px + env(safe-area-inset-top,0px)) 14px 8px;text-align:center;background:linear-gradient(#071a2e,rgba(7,26,46,.92) 70%,rgba(7,26,46,0));flex:none}.al-hd h2{margin:0;font-size:24px;background:linear-gradient(#e8fff4,#7dffb0);-webkit-background-clip:text;background-clip:text;color:transparent}
@@ -3041,7 +3055,7 @@ const st6=document.createElement('style');st6.textContent=`
 .o-sq-i{display:flex;justify-content:center;align-items:center;height:130px;font-size:108px;line-height:1.1;filter:drop-shadow(0 0 28px rgba(255,209,102,.75));animation:o-float 1.4s ease-in-out infinite}
 .o-fi2{position:fixed;left:0;top:0;z-index:490;pointer-events:none;font-size:32px;filter:drop-shadow(0 0 8px rgba(255,255,255,.6))}
 .o-spk{position:fixed;z-index:495;pointer-events:none;text-shadow:0 0 8px currentColor}
-#oRQ{color:#c9a6ff}`;document.head.appendChild(st6);
+#oRQ{color:#c9a6ff}#oRK{color:#ffd166}`;document.head.appendChild(st6);
 
 })();
 
