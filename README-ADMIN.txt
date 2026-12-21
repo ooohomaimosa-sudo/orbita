@@ -2,7 +2,7 @@
 
 1. Authentication → Sign-in method: включи Email/Password и Anonymous.
 2. Authentication → Users: пользователь с твоей почтой (вход владельца).
-3. Realtime Database → Rules. Замени ВСЁ на этот текст и нажми Publish:
+3. Realtime Database → Rules. Для существующего проекта сначала прочитай START.txt. Ниже полные правила для новой базы.
 
 {
   "rules": {
@@ -12,7 +12,9 @@
     },
     "staff": {
       ".read": true,
-      "$u": { ".write": "auth != null && auth.token.email == 'ooohomaimosa@gmail.com'" }
+      "$u": {
+        ".write": "auth != null && auth.token.email == 'ooohomaimosa@gmail.com'"
+      }
     },
     "nicks": {
       "$n": {
@@ -26,13 +28,23 @@
     },
     "users": {
       ".read": true,
-      ".indexOn": ["pts", "country", "lg", "plg", "streak"],
-      "$u": { ".write": "auth != null && (auth.uid == $u || auth.token.email == 'ooohomaimosa@gmail.com')" }
+      ".indexOn": [
+        "pts",
+        "country",
+        "lg",
+        "plg",
+        "streak"
+      ],
+      "$u": {
+        ".write": "auth != null && (auth.uid == $u || auth.token.email == 'ooohomaimosa@gmail.com')"
+      }
     },
     "friends": {
       "$u": {
         ".read": "auth != null",
-        "$f": { ".write": "auth != null && (auth.uid == $u || (auth.uid == $f && (!newData.exists() || root.child('freq').child(auth.uid).child($u).exists())))" }
+        "$f": {
+          ".write": "auth != null && (auth.uid == $u || (auth.uid == $f && (!newData.exists() || root.child('freq').child(auth.uid).child($u).exists())))"
+        }
       }
     },
     "freq": {
@@ -48,15 +60,29 @@
       "$r": {
         ".read": "auth != null",
         ".write": "auth != null && !data.exists()",
-        "p": { "$u": { ".write": "auth != null && auth.uid == $u" } },
-        "j": { "$u": { ".write": "auth != null && auth.uid == $u" } },
-        "st": { ".write": "auth != null && !data.exists() && (root.child('rooms').child($r).child('host').val() == auth.uid || root.child('rooms').child($r).child('j').child(auth.uid).exists())" }
+        "p": {
+          "$u": {
+            ".write": "auth != null && auth.uid == $u"
+          }
+        },
+        "j": {
+          "$u": {
+            ".write": "auth != null && auth.uid == $u"
+          }
+        },
+        "st": {
+          ".write": "auth != null && !data.exists() && (root.child('rooms').child($r).child('host').val() == auth.uid || root.child('rooms').child($r).child('j').child(auth.uid).exists())"
+        }
       }
     },
     "tracks": {
       ".read": "auth != null",
-      ".indexOn": ["created"],
-      "$t": { ".write": "auth != null && (newData.child('uid').val() == auth.uid || (data.child('uid').val() == auth.uid && !newData.exists()) || root.child('staff').child(auth.uid).exists() || auth.token.email == 'ooohomaimosa@gmail.com')" }
+      ".indexOn": [
+        "created"
+      ],
+      "$t": {
+        ".write": "auth != null && (newData.child('uid').val() == auth.uid || (data.child('uid').val() == auth.uid && !newData.exists()) || root.child('staff').child(auth.uid).exists() || auth.token.email == 'ooohomaimosa@gmail.com')"
+      }
     },
     "tdata": {
       "$t": {
@@ -80,7 +106,9 @@
     "invites": {
       "$to": {
         ".read": "auth != null && auth.uid == $to",
-        "$id": { ".write": "auth != null && ((newData.exists() && newData.child('from').val() == auth.uid) || (!newData.exists() && auth.uid == $to) || auth.token.email == 'ooohomaimosa@gmail.com')" }
+        "$id": {
+          ".write": "auth != null && ((newData.exists() && newData.child('from').val() == auth.uid) || (!newData.exists() && auth.uid == $to) || auth.token.email == 'ooohomaimosa@gmail.com')"
+        }
       }
     },
     "evprog": {
@@ -97,12 +125,77 @@
     },
     "polls": {
       ".read": "auth != null && (auth.token.email == 'ooohomaimosa@gmail.com' || root.child('staff').child(auth.uid).exists())",
-      "$p": { "$u": { ".write": "auth != null && (auth.uid == $u || auth.token.email == 'ooohomaimosa@gmail.com')" } }
+      "$p": {
+        "$u": {
+          ".write": "auth != null && (auth.uid == $u || auth.token.email == 'ooohomaimosa@gmail.com')"
+        }
+      }
+    },
+    "fleets": {
+      ".read": "auth != null",
+      "$id": {
+        "info": {
+          ".write": "auth != null && ((!data.exists() && newData.child('owner').val() == auth.uid && newData.parent().child('slots/s0/uid').val() == auth.uid) || (root.child('fleets').child($id).child('info/owner').val() == auth.uid && !newData.exists() && !newData.parent().child('slots').exists()))",
+          ".validate": "newData.child('name').isString() && newData.child('name').val().length <= 24 && newData.child('private').isBoolean()"
+        },
+        "slots": {
+          "$s": {
+            ".write": "auth != null && ((!data.exists() && newData.child('uid').val() == auth.uid &&  (newData.parent().parent().child('info/owner').val() == auth.uid || root.child('fleets').child($id).child('info/private').val() == false || root.child('crewMail').child(auth.uid).child($id).exists())) ||  (!newData.exists() && (data.child('uid').val() == auth.uid || root.child('fleets').child($id).child('info/owner').val() == auth.uid) && !newData.parent().parent().parent().parent().child('crew').child(data.child('uid').val()).exists() && ($s != 's0' || !newData.parent().parent().child('info').exists())))",
+            ".validate": "$s.matches(/^s([0-9]|[1-4][0-9])$/) && newData.child('nick').isString() && newData.child('nick').val().length <= 50 && newData.parent().parent().parent().parent().child('crew').child(auth.uid).child('slot').val() == $s && newData.parent().parent().parent().parent().child('crew').child(auth.uid).child('id').val() == $id"
+          }
+        }
+      }
+    },
+    "crew": {
+      "$u": {
+        ".read": "auth != null && auth.uid == $u",
+        ".write": "auth != null && ((!data.exists() && auth.uid == $u && newData.exists()) || (data.exists() && !newData.exists() && (auth.uid == $u || root.child('fleets').child(data.child('id').val()).child('info/owner').val() == auth.uid) && !newData.parent().parent().child('fleets').child(data.child('id').val()).child('slots').child(data.child('slot').val()).exists()))",
+        ".validate": "newData.parent().parent().child('fleets').child(newData.child('id').val()).child('slots').child(newData.child('slot').val()).child('uid').val() == $u"
+      }
+    },
+    "crewMail": {
+      "$u": {
+        ".read": "auth != null && auth.uid == $u",
+        "$id": {
+          ".write": "auth != null && (root.child('fleets').child($id).child('info/owner').val() == auth.uid || (auth.uid == $u && !newData.exists()))",
+          ".validate": "newData.val() == true"
+        }
+      }
+    },
+    "oruns": {
+      "$id": {
+        ".read": "auth != null && root.child('crew').child(auth.uid).child('id').val() == $id",
+        "$week": {
+          "$u": {
+            "$run": {
+              ".write": "auth != null && (root.child('crew').child(auth.uid).child('id').val() == $id && auth.uid == $u && !data.exists() && newData.exists())",
+              ".validate": "newData.child('ts').val() == now && newData.child('b').isNumber() && newData.child('b').val() >= 0 && newData.child('b').val() <= 10000 && newData.child('stars').isNumber() && newData.child('stars').val() >= 1 && newData.child('stars').val() <= 3 && newData.child('perfect').isBoolean()"
+            }
+          }
+        }
+      }
+    },
+    "oClaims": {
+      "$u": {
+        ".read": "auth != null && auth.uid == $u",
+        "$key": {
+          ".write": "auth != null && (auth.uid == $u && !data.exists() && newData.val() == true)"
+        }
+      }
+    },
+    "strikes": {
+      "$id": {
+        ".read": "auth != null",
+        "$u": {
+          ".write": "auth != null && (auth.uid == $u && root.child('live/raid/id').val() == $id && now < root.child('live/raid/end').val() && now >= root.child('live/raid/start').val() && newData.isNumber())",
+          ".validate": "newData.val() > 0 && ((!data.exists() && newData.val() <= 100) || (newData.val() > data.val() && newData.val() <= data.val()+100))"
+        }
+      }
     }
   }
 }
 
-4. Выложи папку на HTTPS-хостинг.
+4. Выложи содержимое site на HTTPS-хостинг.
 5. Вход владельца: 5 тапов по «Орбита» → пароль. Первый вход владельца
    отмечает твой игровой аккаунт как «Владелец».
 6. Админы: в панели владельца → «Админы» → ник игрока. Админ заходит
