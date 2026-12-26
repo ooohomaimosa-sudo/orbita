@@ -3896,7 +3896,11 @@ function top(txt,c,ms){if(/^Админ/.test(txt)){const L=top.last||(top.last={
 const banner=(t,c)=>top(t,c||'#8a5cff',9000),toast=t=>top(t,'#ffc857',5000);
 
 /* ===== Музыка главного экрана ===== */
-function menuTrack29(){return (!abuse&&window.winter29()?'menu-newyear.m4a':'menu-music.m4a')+'?v=1.22.3.1'}
+function menuTrack29(){
+ // У Admin Abuse своя тема в любое время года.
+ if(abuse && now()<abuse.until)return 'menu-admin.m4a?v=1.22.3.1';
+ return (window.winter29()?'menu-newyear.m4a':'menu-music.m4a')+'?v=1.22.3.1'
+}
 let curMu=menuTrack29();const mu=new Audio(curMu);window.__muStop=()=>{try{mu.pause();mu.volume=0}catch(e){}};mu.loop=true;mu.preload='auto';mu.volume=0;let unlocked=false,muOn=LS('o_mu')!=='0';
 const mb2=document.createElement('button');mb2.id='oMu';mb2.type='button';mb2.style.display='none';document.body.appendChild(mb2);
 const lbl=()=>{mb2.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 17V5l10-2v11M10 9l10-2"/><ellipse cx="6.8" cy="17.5" rx="3.3" ry="2.65" fill="currentColor"/><ellipse cx="16.8" cy="14.6" rx="3.3" ry="2.65" fill="currentColor"/>'+(muOn?'':'<path d="M3 3l18 18" stroke="#151336" stroke-width="5"/><path d="M3 3l18 18" stroke="#ffa6b7" stroke-width="2.3"/>')+'</svg>';mb2.setAttribute('aria-pressed',String(muOn));mb2.setAttribute('aria-label',muOn?'Выключить музыку':'Включить музыку')};lbl();
@@ -3915,13 +3919,24 @@ let token=null,pass=null;
 async function login(pw){const r=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key='+CFG.apiKey,{method:'POST',body:JSON.stringify({email:CFG.adminEmail,password:pw,returnSecureToken:true})});
  const j=await r.json();if(!j.idToken)throw new Error('Неверный пароль');token=j.idToken;pass=pw;setTimeout(()=>token=null,50*60*1000)}
 async function put(p,v){await ensureTok();const r=await fetch(db(p)+'?auth='+token,{method:'PUT',body:JSON.stringify(v)});if(!r.ok)throw new Error('Запись отклонена')}
-function onLive(d){if(!d){window.orbitLive?.({});return}const m=d.msg;if(m&&m.id&&LS('o_m')!=m.id&&now()-m.ts<600000){LS('o_m',m.id);msgCard(m)}
+function onLive(d){
+ if(abuse?.fromLive29&&!d?.abuse)endAbuse();
+ if(!d){window.orbitLive?.({});return}const m=d.msg;if(m&&m.id&&LS('o_m')!=m.id&&now()-m.ts<600000){LS('o_m',m.id);msgCard(m)}
  const n=d.notice;if(n&&n.id&&LS('o_n')!=n.id&&now()-n.ts<900000){LS('o_n',n.id);showNotice(n.text)}
  const R=d.reload;if(R&&R.id&&String(R.id)!==LS('o_rl')){LS('o_rl',String(R.id));if(R.id>BOOT-30000)location.reload()}
  const pl=d.poll;if(pl&&pl.id&&LS('o_pl')!==pl.id&&PF)showPoll(pl);
  SCH=d.sched&&d.sched.at+d.sched.dur>now()?d.sched:null;
- applyBoost(d.boost);if(d.abuse)startAbuse(d.abuse);if(d.race)onRace(d.race);window.orbitLive?.(d)}
-async function pull(){try{onLive(await(await fetch(db(''))).json())}catch(e){}}
+ applyBoost(d.boost);if(d.abuse)startAbuse({...d.abuse,fromLive29:true});if(d.race)onRace(d.race);window.orbitLive?.(d)}
+async function pull(){
+ const serial=++liveSerial29;
+ try{
+  const r=await fetch(db(''),{cache:'no-store'});
+  if(!r.ok)return;
+  const snapshot=await r.json();
+  if(serial>liveApplied29){liveApplied29=serial;onLive(snapshot)}
+ }catch(e){}
+}
+let liveSerial29=0,liveApplied29=0;
 if(LIVE){pull();setInterval(pull,6000);try{const es=new EventSource(db(''));es.addEventListener('put',pull);es.addEventListener('patch',pull)}catch(e){}}
 
 /* ===== Админ-панель: 5 тапов по логотипу + пароль ===== */
