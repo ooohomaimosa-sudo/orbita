@@ -1,6 +1,14 @@
 /* Орбита: service worker. Offline cache for the app files + gentle "come back and play" reminders. */
-const CACHE='orbita-v1.22.4.1-cards';
-const SHELL=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png','icon-maskable-512.png','apple-touch-icon.png','badge-96.png','icon-ny-192.png','icon-ny-512.png','icon-ny-maskable-512.png','apple-touch-icon-ny.png'];
+const CACHE='orbita-v1.22.4.1-polar';
+const SHELL=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png','icon-maskable-512.png','apple-touch-icon.png','badge-96.png','icon-ny-192.png','icon-ny-512.png','icon-ny-maskable-512.png','apple-touch-icon-ny.png',
+ 'events/2027-01/aurora.webp',
+ 'events/2027-01/dome.webp',
+ 'events/2027-01/express.webp',
+ 'events/2027-01/fox.webp',
+ 'events/2027-01/guardian.webp',
+ 'events/2027-01/owl.webp',
+ 'events/2027-01/skate.webp',
+ 'events/2027-01/whale.webp'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith('orbita-v')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
 // network first, so updates arrive right away; the cache keeps the game working offline
