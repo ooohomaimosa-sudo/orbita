@@ -1,0 +1,31 @@
+name: Орбита · Фоновая доставка
+on:
+  schedule:
+    - cron: '17,47 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/orbita-reminders.yml'
+permissions: {}
+concurrency:
+  group: orbita-reminders
+  cancel-in-progress: false
+jobs:
+  due:
+    if: github.repository == 'ooohomaimosa-sudo/orbita' && github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Обработать только наступившие сроки
+        shell: bash
+        run: |
+          set -euo pipefail
+          for batch in {1..30}; do
+            result=$(curl --fail --silent --show-error --max-time 45 --retry 1 \
+              -H 'Content-Type: text/plain' --data '{}' \
+              'https://orbita-push-12234.happymarmot128.chatgpt.site/api/clock')
+            echo "$result" | jq -e '(.more | type == "boolean")' >/dev/null
+            if ! echo "$result" | jq -e '.more' >/dev/null; then exit 0; fi
+          done
+          echo "Оставшиеся уведомления обработает следующий запуск."
