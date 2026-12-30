@@ -1,5 +1,5 @@
 /* Орбита: service worker. Offline cache for the app files + gentle "come back and play" reminders. */
-const CACHE='orbita-v1.22.4-push2';
+const CACHE='orbita-v1.22.4-push3';
 const SHELL=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png','icon-maskable-512.png','apple-touch-icon.png','badge-96.png','icon-ny-192.png','icon-ny-512.png','icon-ny-maskable-512.png','apple-touch-icon-ny.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith('orbita-v')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
@@ -38,12 +38,25 @@ self.addEventListener('push',e=>{
   const [title,body]=MESSAGES[Math.floor(Math.random()*MESSAGES.length)];
   const kind=['abuse','back','news','test'].includes(d.kind)?d.kind:'back';
   const tag='orbita-'+kind+(kind==='news'?'-'+String(d.id||'').slice(0,55):'');
-  await self.registration.showNotification(typeof d.title==='string'?d.title.slice(0,72):title,{
+  let shown=false;
+  try{
+   await self.registration.showNotification(typeof d.title==='string'?d.title.slice(0,72):title,{
    body:typeof d.body==='string'?d.body.slice(0,180):body,
    lang:'ru',icon:new URL('icon-192.png',self.registration.scope).href,
    badge:new URL('badge-96.png',self.registration.scope).href,
    tag,data:{kind,id:String(d.id||'').slice(0,64)}
-  })
+   });
+   shown=true
+  }finally{
+   // Keep one receipt locally, without the message, endpoint or any keys.
+   if(kind==='test'&&/^test-\d{13}$/.test(d.id))try{
+    const record={id:d.id,shown};
+    const cache=await caches.open('orbita-state');
+    await cache.put(stateKey('__test-result'),new Response(JSON.stringify(record)));
+    const windows=await self.clients.matchAll({type:'window',includeUncontrolled:true});
+    for(const w of windows)if(w.url.startsWith(self.registration.scope))w.postMessage({type:'orbita-test-result',...record})
+   }catch{}
+  }
  })())
 });
 self.addEventListener('notificationclick',e=>{

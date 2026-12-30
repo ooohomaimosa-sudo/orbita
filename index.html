@@ -589,6 +589,12 @@ body #oSeq.receipts25:not(.near28){background-color:#05032242}
 #push32 .sig32 svg{filter:drop-shadow(0 3px 8px #f7c06655)}
 #push32 .signal32,#push32 .info32{font:500 15px/1.34 system-ui;color:#d9e7ff;margin:8px 0 16px}
 #push32 .info32{font-size:13px;color:#bcc9ee;margin:11px 3px}
+#push32 .receipt32{font:600 14px/1.35 system-ui;color:#b1f8ed;border:1px solid #61ddd74d;background:#0e294e;padding:9px 12px;border-radius:14px;margin:0 0 12px}
+#push32 .receipt32:not([hidden])~.info32{display:none}
+#push32 .sig32:has(~.receipt32:not([hidden])){display:none}
+#push32 article{scrollbar-width:thin}
+#oAdm #myPhone32{background:#0d4c61;color:#c1fff4;border:1px solid #5ccaca}
+#oAdm :is(#retryDelivery32,#cancelDelivery32)[hidden]{display:none!important}
 #push32 .options32{padding:0 13px;border-radius:18px;border:1px solid #acbcff26;background:#040a224f}
 #push32 label{display:flex;align-items:center;text-align:left;justify-content:space-between;gap:8px;padding:12px 0;cursor:pointer;font:750 16px/1.2 system-ui}
 #push32 label+label{border-top:1px solid #bac9ff26}
@@ -3852,7 +3858,12 @@ addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPrompt=e;i
 addEventListener('appinstalled',()=>{installed=true;deferredPrompt=null;lsSet('orbita-installed','1');if(!$('scrInstall').hidden)goHome();refreshInstallLink()});
 try{matchMedia('(display-mode: standalone)').addEventListener('change',()=>{installed=isStandalone()||installed;refreshInstallLink()})}catch(e){}
 if(navigator.getInstalledRelatedApps)navigator.getInstalledRelatedApps().then(a=>{if(a&&a.length){installed=true;lsSet('orbita-installed','1');if(!$('scrInstall').hidden)goHome()}}).catch(()=>{}).finally(()=>{instChecked=true;refreshInstallLink()});
-function refreshInstallLink(){$('goInstall').hidden=installed;$('goRemind').hidden=!(HOSTED&&installed&&'serviceWorker' in navigator)||!!(device32()?.id&&!device32()?.pending&&!device32()?.off)}
+function refreshInstallLink(){
+ $('goInstall').hidden=installed;
+ const btn=$('goRemind'),d=device32();
+ btn.hidden=!(HOSTED&&(installed||d?.id||d?.pending));
+ btn.textContent=d?.id&&!d.off&&!d.pending?'Уведомления':'Включить уведомления'
+}
 
 const ICON_MINI=(x,y,s)=>`<g transform="translate(${x},${y}) scale(${s/60})"><rect width="60" height="60" rx="13" fill="url(#ig)"/><g fill="none" stroke="#b07cff" stroke-opacity=".8"><ellipse cx="30" cy="27" rx="24" ry="24"/><ellipse cx="30" cy="26" rx="15" ry="15"/><ellipse cx="30" cy="25" rx="8" ry="8"/></g><circle cx="30" cy="25" r="4" fill="#3ee6ff"/><path d="M30 38 L42 49 L33 47 L30 50 L27 47 L18 49Z" fill="#f1eeff"/></g>`;
 const DEFS=`<defs><radialGradient id="ig" cx=".5" cy=".42" r=".7"><stop offset="0" stop-color="#3b2a8f"/><stop offset="1" stop-color="#07061a"/></radialGradient>
@@ -3937,23 +3948,52 @@ function registration32(){
  if(regWork32)return regWork32;
  if(!HOSTED||!('serviceWorker'in navigator))return Promise.reject(pushError32('worker'));
  regWork32=bounded32((async()=>{
-  const worker=await navigator.serviceWorker.register('sw.js?v=1.22.4-push2',{updateViaCache:'none'});
+  const worker=await navigator.serviceWorker.register('sw.js?v=1.22.4-push3',{updateViaCache:'none'});
   return worker?.active?worker:await navigator.serviceWorker.ready
  })(),6500,'worker').catch(()=>{regWork32=null;throw pushError32('worker')});
  return regWork32
 }
 if(HOSTED&&'serviceWorker'in navigator)registration32().catch(()=>{});
 async function request32(path,args,keep=false){
- const controller=new AbortController(),timeout=path==='publish'||path==='next'?44000:path==='test'?12000:9500;
+ const controller=new AbortController(),timeout=['publish','dispatch','next'].includes(path)?17000:path==='test'?12000:8500;
  return bounded32((async()=>{
   let r,data;
   try{
-   r=await fetch(pushAPI32+path,{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify(args),cache:'no-store',keepalive:keep,signal:controller.signal});
+   r=await fetch(pushAPI32+path,{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify(args),cache:'no-store',...(keep?{keepalive:true}:{}),signal:controller.signal});
    data=await r.json()
   }catch{throw pushError32('network')}
   if(!r.ok||!data||data.error)throw pushError32(data?.error||'network');
   return data
  })(),timeout,'network',()=>controller.abort())
+}
+// A retry uses the same service, same proof and same job. Never replay a
+// personal test after an ambiguous reply, read its authenticated status.
+function secondTransport32(path,args,timeout=9000){
+ if(typeof XMLHttpRequest==='undefined')return request32(path,args);
+ return new Promise((resolve,reject)=>{
+  const xhr=new XMLHttpRequest();
+  xhr.open('POST',pushAPI32+path,true);
+  xhr.timeout=timeout;
+  xhr.withCredentials=false;
+  xhr.setRequestHeader('Content-Type','text/plain;charset=UTF-8');
+  xhr.onerror=xhr.ontimeout=xhr.onabort=()=>reject(pushError32('network'));
+  xhr.onload=()=>{
+   let data;
+   try{data=JSON.parse(xhr.responseText)}catch{}
+   if(xhr.status>=200&&xhr.status<300&&data&&!data.error)resolve(data);
+   else reject(pushError32(data?.error||'network'))
+  };
+  xhr.send(JSON.stringify(args))
+ })
+}
+async function checkDevice32(d){
+ const req={id:d.id,key:d.key};
+ let result;
+ try{result=await request32('status',req)}
+ catch(e){if(e.code32!=='network')throw e;result=await secondTransport32('status',req,5000)}
+ if(!Number.isInteger(result.mask)||result.mask<1||result.mask>7)throw pushError32('network');
+ if(device32()?.id!==d.id||optedOut32(device32()))throw pushError32('changed');
+ return result
 }
 function notePlayed(){if(!HOSTED)return;touchPush32(false);
  if('caches' in window)caches.open('orbita-state').then(c=>c.put(new URL('__last-play',location.href).href,new Response(String(Date.now())))).catch(()=>{})}
@@ -4019,7 +4059,14 @@ async function enroll32(sub,mask,reg){
  const key=old?.key||pushRandom32(),previous=old?.id;
  keepDevice32({...old,key,pending:mask});
  progress32('Сохраняем подписку на сервере «Орбиты»…');
- const r=await request32('subscribe',{sub:wire32(sub),key,appKey:appKey32,previous,mask,offset:offset32()});
+ const payload={sub:wire32(sub),key,appKey:appKey32,previous,mask,offset:offset32()};
+ let r;
+ try{r=await request32('subscribe',payload)}
+ catch(err){
+  if(err.code32!=='network'||optedOut32(device32())||device32()?.key!==key||typeof XMLHttpRequest==='undefined')throw err;
+  progress32('Сервер не ответил. Повторяем подключение…');
+  r=await secondTransport32('subscribe',payload,5000)
+ }
  if(!r.id||r.mask!==mask)throw pushError32('network');
  const latest=device32();
  if(optedOut32(latest)||latest?.key!==key){
@@ -4105,21 +4152,72 @@ function pushPanel32(){
  const options=[[4,'Старт админ-абьюза','Сразу после запуска бонуса'],[2,'Объявления','Новости от команды «Орбиты»'],[1,'Напоминания','После 6 часов без игры, с 09:00 до 21:00']];
  view.innerHTML=`<article>
   <div class="sig32"><svg viewBox="0 0 64 64" width="56" height="56" aria-hidden="true"><defs><linearGradient id="bell32" x2=".4" y2="1"><stop stop-color="#fff5a8"/><stop offset="1" stop-color="#ffac37"/></linearGradient></defs><path d="M25 51q7 13 14 0M28 11a5 5 0 1 1 8 0C53 17 45 34 55 42Q58 47 49 47H15Q6 47 9 42C19 34 11 17 28 11" fill="url(#bell32)" stroke="#ffedac" stroke-width="2"/><path d="M8 26Q8 14 18 9M46 9Q56 14 56 26" fill="none" stroke="#90fbff" stroke-width="3" stroke-linecap="round"/></svg></div>
-  <h2>Уведомления</h2><p class="signal32" aria-live="polite"></p>
+  <h2>Уведомления</h2><p class="signal32" aria-live="polite"></p><p class="receipt32" role="status" hidden></p>
   <div class="options32">${options.map(([v,title,hint])=>`<label><span>${title}<small>${hint}</small></span><input type="checkbox" value="${v}" ${(mask&v)?'checked':''}></label>`).join('')}</div>
-  <p class="info32">Подписка привязана к этому устройству. Служба хранит адрес доставки в зашифрованном виде, категории, время активности и часовой пояс. При отключении подписка удаляется.</p>
+  <p class="info32">Тест получит только это устройство. Сервер хранит зашифрованную подписку, настройки, время активности и результат последнего теста.</p>
   <button type="button" class="enable32"></button><button type="button" class="try32">Проверить на этом устройстве</button><button type="button" class="later32">Тест через 12 секунд</button><button type="button" class="off32">Отключить все</button><button type="button" class="done32">Закрыть</button></article>`;
  document.body.appendChild(view);
  const q=s=>view.querySelector(s),label=q('.signal32'),enable=q('.enable32'),test=q('.try32'),later=q('.later32'),off=q('.off32'),done=q('.done32'),flags=Array.from(view.querySelectorAll('input'));
  const value=()=>flags.reduce((m,b)=>m|(b.checked?+b.value:0),0);
  const blocked=()=>ios||!canPush32()||Notification.permission==='denied';
  let reg=null,busy=false,sub=null,connected=false,retry=false,edited=false;
- function say(s){label.textContent=s}
+ const receipt=q('.receipt32');
+ let testId='',testWatch=0,localResult=null,checkAgain=false;
+ function say(s){
+  label.textContent=s;
+  if(view.isConnected&&q('article').scrollTop>8)q('article').scrollTop=0
+ }
+ function testNote(text){
+  receipt.hidden=!text;
+  receipt.textContent=text
+ }
+ const stateText={
+  pending:'Сервер готовит тест. Подожди несколько секунд.',
+  ok:'Служба доставки приняла тест. Устройство пока не подтвердило показ.',
+  auth:'Служба доставки отклонила ключ сервера. Это ошибка отправителя.',
+  rejected:'Служба доставки отклонила тест. Проверь подписку.',
+  limited:'Слишком много запросов к службе доставки. Повтори позже.',
+  provider:'Служба доставки временно недоступна. Повтори тест позже.',
+  unreachable:'Сервер не смог связаться со службой доставки. Повтори тест позже.',
+  unknown:'Сервер не получил результат. Повтори тест.'
+ };
+ function drawResult(data){
+  if(!data||data.id!==testId||typeof data.shown!=='boolean')return;
+  localResult=data;
+  testNote(data.shown?'Тест дошёл до устройства. Система приняла уведомление для показа.':'Тест дошёл, но система не смогла показать уведомление. Проверь настройки телефона.')
+ }
+ function onReceipt(event){
+  if(event.data?.type==='orbita-test-result')drawResult(event.data)
+ }
+ async function report(r){
+  if(!r?.tested||!r.state)return;
+  testId='test-'+r.tested;
+  testNote(stateText[r.state]||stateText.unknown);
+  drawResult(localResult);
+  if(!('caches' in window))return;
+  try{
+   const c=await caches.open('orbita-state'),item=await c.match(new URL('__test-result',reg.scope).href);
+   if(item&&view.isConnected)drawResult(await item.json())
+  }catch{}
+ }
+ function watchTest(d,after){
+  clearTimeout(testWatch);
+  testWatch=setTimeout(async()=>{
+   if(!view.isConnected||!connected||busy||localResult?.id===testId||document.hidden)return;
+   try{
+    const r=await checkDevice32(d);
+    if(!view.isConnected||!connected||busy||device32()?.id!==d.id)return;
+    if(!r.tested||('test-'+r.tested)!==testId)return;
+    say('Подписка подтверждена сервером.');report(r)
+   }catch(e){if(e.code32==='missing'&&view.isConnected){connected=false;retry=true;testNote('');say(errors.missing);draw()}}
+  },after)
+ }
+ navigator.serviceWorker?.addEventListener?.('message',onReceipt);
  view.progress32=say;
  function draw(){
   const blockedHere=blocked(),d=device32(),same=connected&&d?.mask===value()&&!d?.pending;
   enable.hidden=blockedHere;enable.disabled=busy||!value()||same;
-  enable.textContent=same?'Уведомления включены':retry?'Попробовать ещё раз':connected?'Сохранить выбор':'Включить уведомления';
+  enable.textContent=same?'Уведомления включены':checkAgain?'Проверить подключение':retry?'Попробовать ещё раз':connected?'Сохранить выбор':'Включить уведомления';
   flags.forEach(f=>f.disabled=busy||blockedHere);
   test.hidden=later.hidden=!connected||blockedHere;
   off.hidden=!d?.off&&(optedOut32(d)||(!d?.id&&!d?.pending&&!sub&&!save.remind));
@@ -4132,7 +4230,7 @@ function pushPanel32(){
   if(!canPush32())return IS_IOS?'Нужна iOS 16.4 или новее. Открой игру с экрана «Домой».':'Открой игру в обычном режиме Chrome и проверь поддержку уведомлений.';
   if(Notification.permission==='denied')return IS_IOS?'Разреши уведомления для «Орбиты» в настройках iPhone.':'Разреши уведомления сайта в Chrome и уведомления приложения в настройках телефона.';
   if(device32()?.off)return 'Отписка ещё не подтверждена сервером. Проверь интернет и повтори отключение.';
-  if(connected)return 'Подписка активна на этом устройстве.';
+  if(connected)return 'Подписка подтверждена сервером.';
   if(Notification.permission==='granted'&&!optedOut32(device32()))return 'Разрешение уже есть. Нажми кнопку ниже, чтобы завершить подключение.';
   return 'Выбери, что получать, даже когда игра закрыта.'
  }
@@ -4145,7 +4243,8 @@ function pushPanel32(){
   gesture:'Чтобы закончить подключение, нажми кнопку ещё раз.',
   subscription:'Телефон не передал данные подписки. Обнови браузер и повтори.',
   storage:'Не удалось сохранить подписку на телефоне. Проверь, что хранилище сайта доступно.',
-  network:'Служба уведомлений не ответила. Проверь подключение к интернету и повтори.',
+  network:'Связи с сервером уведомлений нет. Проверь интернет или попробуй другую сеть.',
+  unavailable:'Сервер уведомлений временно недоступен. Повтори позже.',
   slow:'Между проверками должно пройти 30 секунд.',
   version:'Обнови игру, чтобы подключить уведомления.',
   device:'Эта подписка устарела. Нажми «Отключить все» и подключи заново.',
@@ -4155,6 +4254,7 @@ function pushPanel32(){
   changed:'Выбор изменился на этом устройстве. Открой настройки ещё раз.'
  };
  function message(err){
+  if(err.code32?.startsWith('send_'))return stateText[err.code32.slice(5)]||errors.send;
   if(blocked())return status();
   if(err.name==='NotAllowedError'&&Notification.permission==='granted')return errors.gesture;
   if(err.name==='InvalidStateError')return errors.device;
@@ -4165,29 +4265,45 @@ function pushPanel32(){
  async function run(fn){
   if(busy)return;busy=true;draw();
   try{await fn()}catch(err){
-   if(['missing','device','changed'].includes(err.code32))connected=false;
+   if(['missing','device','changed'].includes(err.code32)){connected=false;testNote('')}
    retry=!connected;say(message(err))
   }finally{busy=false;draw()}
  }
  const inspect=()=>run(async()=>{
   let fault=null;
+  checkAgain=false;
   if(task32){say(phase32||'Проверяем подписку…');try{sub=await task32||null}catch(e){fault=e}}
   if(!view.isConnected||blocked()){say(status());return}
   if(!reg){say('Подготавливаем уведомления…');reg=await registration32()}
   if(!reg?.pushManager){reg=null;throw pushError32('worker')}
-  const current=device32();
-  if(!edited)flags.forEach(f=>f.checked=!!(choices32(current)&Number(f.value)));
+  let current=device32();
+  const known=!!(current?.id&&current.key&&!current.pending&&!optedOut32(current)&&Notification.permission==='granted');
+  let noLookup=false;
   if(!sub&&Notification.permission==='granted'){
    say('Проверяем подписку на этом телефоне…');
-   sub=await lookup32(reg)
+   try{sub=await lookup32(reg)}catch(e){if(!known)throw e;noLookup=true}
   }
-  connected=!!(sub&&current?.id&&!current.pending&&!optedOut32(current)&&Notification.permission==='granted');
+  if(known&&(sub||noLookup)){
+   say('Проверяем регистрацию на сервере…');
+   try{
+    const r=await checkDevice32(current);
+    if(!view.isConnected)return;
+    if(current.mask!==r.mask){current={...current,mask:r.mask};keepDevice32(current)}
+    connected=true;report(r);
+    if(r.state==='pending')watchTest(current,15000)
+   }catch(e){
+    if(e.code32==='missing'&&sub&&!optedOut32(device32())&&device32()?.id===current.id){
+     await single32(()=>enroll32(sub,choices32(current),reg));current=device32();connected=true
+    }else{checkAgain=e.code32!=='missing';if(!checkAgain)reg=null;throw e}
+   }
+  }
+  if(!edited)flags.forEach(f=>f.checked=!!(choices32(current)&Number(f.value)));
   retry=!connected&&!!fault;
-  say(retry?message(fault):status())
+  say(retry?message(fault):connected&&noLookup?'Сервер видит подписку. Телефон не ответил на проверку. Запусти личный тест.':status())
  });
  flags.forEach(f=>f.onchange=()=>{edited=true;retry=false;say(value()?'Нажми кнопку ниже, чтобы сохранить выбор.':'Для полной отписки нажми «Отключить все».');draw()});
  enable.onclick=()=>{
-  if(!reg)return inspect();
+  if(!reg||checkAgain)return inspect();
   return run(()=>single32(async()=>{
    const selection=value();
    if(Notification.permission!=='granted')await getPermission32();
@@ -4204,20 +4320,43 @@ function pushPanel32(){
   return run(async()=>{
    const d=device32();
    if(!connected||!d?.id||optedOut32(d))throw pushError32('missing');
+   clearTimeout(testWatch);testNote('');
    say(delay?'Готовим проверку только для этого телефона…':'Отправляем только на этот телефон…');
-   const r=await request32('test',{id:d.id,key:d.key,...(delay?{after:12}:{})});
-   if(delay&&r.scheduled===12){say('Закрой «Орбиту» сейчас. Сервер отправит тест через 12 секунд только на этот телефон.');return}
+   let r;
+   try{r=await request32('test',{id:d.id,key:d.key,...(delay?{after:12}:{})})}
+   catch(e){
+    if(['slow','network'].includes(e.code32)){
+     let answer;
+     try{answer=await checkDevice32(d)}catch{}
+     if(answer?.wait>0&&answer.state){
+      report(answer);
+      say(answer.state==='pending'?'Тест уже запущен. Можешь закрыть игру.':'Следующий тест будет доступен через '+answer.wait+' с.');
+      if(answer.state==='pending')watchTest(d,15000);
+      return
+     }
+    }
+    if(e.code32==='missing'){
+     if(sub)try{await bounded32(sub.unsubscribe(),3500,'lookup')}catch{}
+     sub=null;
+     if(device32()?.id===d.id&&!optedOut32(device32()))keepDevice32({key:d.key,pending:d.mask})
+    }
+    throw e
+   }
+   if(delay&&r.scheduled===12){
+    say('Закрой «Орбиту» сейчас. Через 12 секунд сервер отправит тест только на этот телефон.');
+    report({...r,state:'pending'});watchTest(d,15500);return
+   }
    if(!r.accepted)throw pushError32('send');
-   say('Служба приняла проверку. Посмотри в центре уведомлений.')
+   say('Личный тест отправлен. Проверь центр уведомлений.');report({...r,state:'ok'})
   })
  }
  test.onclick=()=>selfTest(false);later.onclick=()=>selfTest(true);
  off.onclick=()=>run(()=>single32(async()=>{
-  connected=false;retry=false;
+  connected=false;retry=false;checkAgain=false;testNote('');testId='';clearTimeout(testWatch);
   await turnOff32(reg,sub);sub=null;
   say('Уведомления отключены на этом устройстве.')
  }));
- const close=()=>{view.remove();window.removeEventListener('keydown',back,true);old?.focus?.({preventScroll:true})};
+ const close=()=>{clearTimeout(testWatch);navigator.serviceWorker?.removeEventListener?.('message',onReceipt);view.remove();window.removeEventListener('keydown',back,true);old?.focus?.({preventScroll:true})};
  const back=ev=>{if(ev.key==='Escape'){ev.stopImmediatePropagation();close()}};
  window.addEventListener('keydown',back,true);done.onclick=close;
  say(status());draw();done.focus({preventScroll:true});
@@ -4366,7 +4505,9 @@ async function put(p,v){await ensureTok();const r=await fetch(db(p)+'?auth='+tok
 function onLive(d){
  if(abuse?.fromLive29&&!d?.abuse)endAbuse();
  if(!d){window.orbitLive?.({});return}const m=d.msg;if(m&&m.id&&LS('o_m')!=m.id&&now()-m.ts<600000){LS('o_m',m.id);msgCard(m)}
- const n=d.notice;if(n&&n.id&&LS('o_n')!=n.id&&now()-n.ts<900000){LS('o_n',n.id);showNotice(n.text,!!n.push32)}
+ const bulletin=d.bulletin;
+ if(bulletin?.id&&bulletin.push32&&LS('o_n32')!=bulletin.id&&now()-bulletin.ts<900000){LS('o_n32',bulletin.id);showNotice(bulletin.text)}
+ const n=d.notice;if(n&&n.id&&LS('o_n')!=n.id&&now()-n.ts<900000){LS('o_n',n.id);showNotice(n.text)}
  const R=d.reload;if(R&&R.id&&String(R.id)!==LS('o_rl')){LS('o_rl',String(R.id));if(R.id>BOOT-30000)location.reload()}
  const pl=d.poll;if(pl&&pl.id&&LS('o_pl')!==pl.id&&PF)showPoll(pl);
  SCH=d.sched&&d.sched.at+d.sched.dur>now()?d.sched:null;
@@ -4401,9 +4542,9 @@ function panel(p,online){const isO=!online||ROLE==='owner',id=()=>now().toString
  sk=Object.entries(SKIES).map(([k,v])=>`<option value="${k}">${v.n} · ×${v.mult}</option>`).join('')+'<option value="rnd">Случайный</option>',
  mk=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e};
  p.insertAdjacentHTML('beforeend',`<h2>${isO?'Панель владельца':'Панель админа'} · ${online?'онлайн':'локально'}</h2>
- <h3>Сообщение всем (от твоего аккаунта)</h3><textarea id="mt" rows="2" maxlength="140" placeholder="Текст (до 140 символов)"></textarea><button id="ms">Отправить всем</button>
- <h3>Рассылка на телефоны</h3><textarea id="news32" rows="3" maxlength="140" placeholder="Напиши объявление для игроков"></textarea><button type="button" id="post32">Отправить push всем</button><div class="deliver32" id="newsStatus32" role="status">Получат игроки, которые включили объявления. Лимит — 140 символов.</div>
- <h3>Оповещение в игре</h3><select id="nt"><option>Админ-абьюз начнётся через 5 минут</option><option>Админ-абьюз начнётся через 1 час</option><option>Скоро обновление: игра перезагрузится</option><option>Начался розыгрыш, заходи в игру</option><option value="">Свой текст ниже</option></select><input id="nx" maxlength="100" placeholder="Свой текст"><button id="nb">Оповестить</button>
+ <h3>Сообщение в игре от твоего аккаунта</h3><textarea id="mt" rows="2" maxlength="140" placeholder="Текст (до 140 символов)"></textarea><button id="ms">Отправить всем</button>
+ <h3>Рассылка на телефоны</h3><button type="button" class="s" id="myPhone32">Проверить мой телефон</button><textarea id="news32" rows="3" maxlength="140" placeholder="Напиши объявление для игроков"></textarea><button type="button" id="post32">Отправить push всем</button><div class="deliver32" id="newsStatus32" role="status">Push получат подписчики объявлений. Для личного теста нажми «Проверить мой телефон».</div><button id="retryDelivery32" type="button" hidden>Повторить без дубликатов</button><button type="button" class="s" id="cancelDelivery32" hidden>Новое объявление</button>
+ <h3>Оповещение только в игре</h3><select id="nt"><option>Админ-абьюз начнётся через 5 минут</option><option>Админ-абьюз начнётся через 1 час</option><option>Скоро обновление: игра перезагрузится</option><option>Начался розыгрыш, заходи в игру</option><option value="">Свой текст ниже</option></select><input id="nx" maxlength="100" placeholder="Свой текст"><button id="nb">Показать в игре</button>
  <h3>Обновление</h3><button class="d" id="rl">Перезагрузить игру у всех</button>
  <h3>Бусты всем</h3><button data-b="coins:2">Монеты ×2</button><button data-b="coins:5">Монеты ×5</button><button data-b="life:1">+1 жизнь</button><button data-b="shield:1">Щит</button><button data-b="magnet:1">Магнит</button>
  <select id="bd"><option value="1">на 1 минуту</option><option value="5" selected>на 5 минут</option><option value="15">на 15 минут</option><option value="60">на 1 час</option></select>
@@ -4457,40 +4598,102 @@ function panel(p,online){const isO=!online||ROLE==='owner',id=()=>now().toString
   q('#blo').innerHTML=l.length?l.map(([k,v])=>`<div style="padding:6px 0;border-bottom:1px solid #fff3"><b>${esc(v.n||k)}</b> · ${v.until===-1?'навсегда':'до '+new Date(v.until).toLocaleString('ru')}<br><small>${esc(v.reason||'')}</small> <button class="s" data-ub="${k}" style="width:auto;padding:4px 10px">Снять</button></div>`).join(''):'<small>Активных банов нет</small>';
   q('#blo').querySelectorAll('[data-ub]').forEach(x=>x.onclick=ask(async()=>{await fetch(U('/bans/'+x.dataset.ub,'',token),{method:'DELETE'});x.parentNode.remove()}))});
  q('#ms').onclick=()=>{const t=q('#mt').value.trim();if(t)send('/msg',{id:id(),text:t,ts:now(),...sig()},'Отправлено')};
- q('#nb').onclick=()=>{const t=q('#nt').value||q('#nx').value.trim();if(t)send('/notice',{id:id(),text:t,ts:now()},'Оповещение отправлено')};
+ q('#nb').onclick=()=>{const t=q('#nt').value||q('#nx').value.trim();if(t)send('/notice',{id:id(),text:t,ts:now()},'Оповещение показано в игре, без push')};
  q('#rl').onclick=()=>send('/reload',{id:now()},'Перезагрузка отправлена');
  p.querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>{const[ty,v]=b.dataset.b.split(':');send('/boost',{id:id(),type:ty,val:+v,until:now()+mins()},'Буст запущен')});
+ const newsControl=q('#post32'),retryDelivery=q('#retryDelivery32'),newsLabel=q('#newsStatus32'),eventLabel=q('#eventStatus32');
+ let pending=null;
+ // Only an explicit retry of the same confirmed operation may reuse its
+ // proof. Never create a second Firebase record on an ambiguous response.
+ const error32=e=>({
+  network:'Телефон не получил ответ сервера уведомлений. Проверь интернет или попробуй другую сеть.',
+  unavailable:'Сервер уведомлений временно недоступен.',
+  database:'Служба не смогла прочитать объявление из Firebase.',
+  not_admin:'Запись уже изменилась или истекли 10 минут. Сервер не принял новую рассылку.',
+  expired:'Событие уже закончилось или время указано неверно.',
+  slow:'Слишком много попыток. Подожди минуту.',
+  request:'Сервер не распознал запрос. Обнови игру.',
+  text:'Нужен текст до 140 символов.',
+  origin:'Открой игру по основной ссылке на GitHub Pages.',
+  job:'Задание не найдено на сервере.'
+ }[e.code32]||'Не удалось получить состояние рассылки.');
+ const updateNews=()=>{
+  retryDelivery.hidden=!pending;
+  newsControl.disabled=!!pending;
+  q('#news32').readOnly=!!pending;
+  q('#cancelDelivery32').hidden=!pending
+ };
+ const describe=r=>{
+  if(r.queued)return 'Уведомление запланировано на старт.';
+  if(r.expired||r.cancelled)return 'Время события истекло или оно отменено.';
+  if(r.busy)return 'Сервер обрабатывает эту рассылку. Повторно отправлять не нужно.';
+  if(!r.ok&&!r.failed&&!r.gone)return 'Нет подписчиков с этой категорией уведомлений.';
+  return 'Служба доставки приняла '+(r.ok||0)+' уведомл.'+(r.failed?' Ошибок — '+r.failed+'.':'')+(r.gone?' Истёкших подписок — '+r.gone+'.':'')
+ };
+ async function deliver32(request,label){
+  const read=async path=>{
+   try{return await request32(path,request)}
+   catch(error){
+    if(!['network','unavailable','database'].includes(error.code32))throw error;
+    label.textContent='Проверяем ту же рассылку ещё раз…';
+    await sl(600);
+    return secondTransport32(path==='publish'?'dispatch':'next',request,17000)
+   }
+  };
+  let r=await read('publish');
+  for(let n=0;r.more&&n<30;n++){
+   label.textContent='Служба приняла '+r.ok+' уведомлений…';r=await read('next')
+  }
+  if(r.more)return 'Сервер продолжит рассылку. Уже принято — '+r.ok+'.';
+  return describe(r)
+ }
+ async function finishNotice(job){
+  pending=job;
+  const {request,text}=job;
+  updateNews();retryDelivery.disabled=q('#cancelDelivery32').disabled=true;
+  retryDelivery.hidden=q('#cancelDelivery32').hidden=true;
+  newsLabel.textContent='Объявление сохранено. Проверяем доставку…';
+  try{
+   newsLabel.textContent=await deliver32(request,newsLabel);
+   if(q('#news32').value.trim()===text)q('#news32').value='';
+   pending=null
+  }catch(e){
+   const retryable=['network','database','unavailable','slow'].includes(e.code32);
+   newsLabel.textContent='В игре объявление сохранено. '+error32(e)+(retryable?' Кнопка ниже проверит эту же рассылку без второй публикации.':'');
+   if(!retryable)pending=null
+  }finally{retryDelivery.disabled=q('#cancelDelivery32').disabled=false;updateNews()}
+ }
+ retryDelivery.onclick=()=>{if(pending&&!retryDelivery.disabled)return finishNotice(pending)};
+ q('#cancelDelivery32').onclick=()=>{pending=null;updateNews();q('#news32').value='';newsLabel.textContent='Можно создать новое объявление. Предыдущая отправка не отменена.'};
+ q('#myPhone32').onclick=pushPanel32;
  const broadcast32=async(kind,data,control,msg)=>{
   if(control.disabled)return;
-  const feedback=kind==='notice'?q('#newsStatus32'):q('#eventStatus32');
+  const news=kind==='bulletin',feedback=news?newsLabel:eventLabel;
   if(!online){
-   if(kind==='notice')return toast('Для рассылки нужен вход в админ-панель онлайн');
+   if(news)return toast('Для рассылки нужен вход в админ-панель онлайн');
    return send('/'+kind,data,msg)
   }
   control.disabled=true;feedback.textContent='Сохраняем в игре…';
+  if(news)q('#news32').readOnly=true;
   let saved=false;
   try{
    const proof=pushRandom32(),push32=b64push32(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(proof)));
    const item={...data,push32,sent32:{'.sv':'timestamp'}};
    await put('/'+kind,item);saved=true;
+   const request={kind,proof};
+   if(news){await finishNotice({request,text:data.text});return}
    if(kind==='abuse'){startAbuse({...data,fromLive29:true});toast(msg)}
    if(kind==='sched'){SCH=item;toast(msg)}
-   feedback.textContent=msg+' · Подключаем доставку…';
-   const request={kind,proof};
-   let r;
-   try{r=await request32('publish',request,true)}
-   catch(error){if(error.code32==='not_admin')throw error;await sl(700);r=await request32('publish',request,true)}
-   while(r.more){feedback.textContent='Служба приняла '+r.ok+' уведомлений…';r=await request32('next',request,true)}
-   feedback.textContent=r.queued?'Оповещение запланировано на старт.':r.busy?'Рассылка уже запущена.':r.ok||r.failed?'Принято службой доставки · '+r.ok+(r.failed?'  /  Ошибок · '+r.failed:''):'Нет устройств с включённой категорией.';
-   if(kind==='notice'&&q('#news32').value.trim()===data.text)q('#news32').value=''
+   feedback.textContent=msg+'. Проверяем доставку…';
+   feedback.textContent=msg+'. '+await deliver32(request,feedback)
   }catch(err){
-   feedback.textContent=saved?msg+'. Не удалось подтвердить отправку на телефоны.':'Не удалось сохранить. Проверь подключение и доступ администратора.'
-  }finally{control.disabled=false}
+   feedback.textContent=saved?msg+'. '+error32(err):'Не удалось сохранить в Firebase. Проверь интернет и доступ администратора.'
+  }finally{if(news)updateNews();else control.disabled=false}
  };
- q('#post32').onclick=()=>{
+ newsControl.onclick=()=>{
   const text=q('#news32').value.trim();if(!text)return toast('Введи текст рассылки');
   if(!confirm('Отправить всем подписанным игрокам?\n\n'+text))return;
-  broadcast32('notice',{text,id:id(),ts:now()},q('#post32'),'Объявление опубликовано')
+  return broadcast32('bulletin',{text,id:id(),ts:now()},newsControl,'Объявление опубликовано')
  };
  q('#as1').onclick=()=>{const t=now();return broadcast32('abuse',{id:id(),begun:t,sky:pick(q('#as').value),until:t+q('#ad').value*60000},q('#as1'),'Абьюз запущен')};
  q('#as0').onclick=()=>{if(online)put('/abuse',null);endAbuse();toast('Остановлено')};
@@ -5549,7 +5752,7 @@ const BOOT=Date.now();let SCH=null,ROLE=null,STAFF={};
 const vals=o=>Object.entries(o||{}).map(([k,u])=>({...u,uid:k}));
 const rb=uid=>STAFF[uid]==='owner'?' <i class="o-vip o-own">Владелец</i>':STAFF[uid]==='admin'?' <i class="o-vip o-adm">Админ</i>':'';
 async function ensureTok(){if(ROLE==='owner'){if(!token)await login(pass)}else token=await pAuth()}
-function showNotice(t,remote=false){top('Оповещение: '+t,'#ffc857',9000);try{if(!remote&&!device32()?.id&&save.remind&&window.Notification&&Notification.permission==='granted'&&document.hidden)navigator.serviceWorker.ready.then(r=>r.showNotification('Орбита',{body:t,icon:'icon-192.png',badge:'badge-96.png',tag:'o-n'}))}catch(e){}}
+function showNotice(t){top('Оповещение: '+t,'#ffc857',9000)}
 function showPoll(pl){if($$('#oPoll'))return;const o=document.createElement('div');o.id='oPoll';o.className='o-sheet';o.style.cssText='z-index:420;justify-content:center;padding:20px;background:rgba(5,3,20,.97)';
  o.innerHTML='<div style="max-width:420px;margin:auto;width:100%"><h2 class="pq"></h2><div class="po"></div><div class="pt"></div></div>';document.body.appendChild(o);$$('.pq',o).textContent=pl.q;const po=$$('.po',o);
  (pl.opts||[]).forEach((op,i)=>{const b=document.createElement('button');b.className='o-b big';b.textContent=op.t;b.onclick=()=>{if(op.ask){po.style.display='none';$$('.pt',o).innerHTML='<p class="o-mt pa"></p><textarea class="o-in" rows="3" maxlength="300" placeholder="Напиши, что именно"></textarea><button class="o-b big">Отправить</button>';$$('.pa',o).textContent=op.t;$$('.pt button',o).onclick=()=>sendPoll(pl,i,$$('.pt textarea',o).value.trim(),o)}else sendPoll(pl,i,'',o)};po.appendChild(b)});
