@@ -600,6 +600,7 @@ body #oSeq.receipts25:not(.near28){background-color:#05032242}
 #push32 button{font:750 16px/1.2 system-ui;width:100%;min-height:44px;margin-top:6px;border-radius:15px;letter-spacing:0;background:#34417b;color:#eff4ff;border:1px solid #b2caff42;padding:10px 6px;touch-action:manipulation;box-shadow:none}
 #push32 button[hidden]{display:none!important}
 #push32 button.enable32{background:linear-gradient(150deg,#9cffe2,#60dfff);color:#07173c}
+#push32 button.later32{border-color:#7df2ed;color:#99fff8;background:#153b59}
 #push32 button.done32,#push32 button.off32{margin-top:5px;background:none;border:0;color:#d1e4ff}
 #push32 button.off32{color:#ffb6bc}
 #push32 button:disabled{opacity:.57}
@@ -3851,7 +3852,7 @@ addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPrompt=e;i
 addEventListener('appinstalled',()=>{installed=true;deferredPrompt=null;lsSet('orbita-installed','1');if(!$('scrInstall').hidden)goHome();refreshInstallLink()});
 try{matchMedia('(display-mode: standalone)').addEventListener('change',()=>{installed=isStandalone()||installed;refreshInstallLink()})}catch(e){}
 if(navigator.getInstalledRelatedApps)navigator.getInstalledRelatedApps().then(a=>{if(a&&a.length){installed=true;lsSet('orbita-installed','1');if(!$('scrInstall').hidden)goHome()}}).catch(()=>{}).finally(()=>{instChecked=true;refreshInstallLink()});
-function refreshInstallLink(){$('goInstall').hidden=installed;$('goRemind').hidden=!(HOSTED&&installed&&'serviceWorker' in navigator)||!!device32()?.id}
+function refreshInstallLink(){$('goInstall').hidden=installed;$('goRemind').hidden=!(HOSTED&&installed&&'serviceWorker' in navigator)||!!(device32()?.id&&!device32()?.pending&&!device32()?.off)}
 
 const ICON_MINI=(x,y,s)=>`<g transform="translate(${x},${y}) scale(${s/60})"><rect width="60" height="60" rx="13" fill="url(#ig)"/><g fill="none" stroke="#b07cff" stroke-opacity=".8"><ellipse cx="30" cy="27" rx="24" ry="24"/><ellipse cx="30" cy="26" rx="15" ry="15"/><ellipse cx="30" cy="25" rx="8" ry="8"/></g><circle cx="30" cy="25" r="4" fill="#3ee6ff"/><path d="M30 38 L42 49 L33 47 L30 50 L27 47 L18 49Z" fill="#f1eeff"/></g>`;
 const DEFS=`<defs><radialGradient id="ig" cx=".5" cy=".42" r=".7"><stop offset="0" stop-color="#3b2a8f"/><stop offset="1" stop-color="#07061a"/></radialGradient>
@@ -3917,129 +3918,315 @@ const b64push32=a=>btoa(String.fromCharCode(...new Uint8Array(a))).replace(/\+/g
 const pushRandom32=()=>b64push32(crypto.getRandomValues(new Uint8Array(32)));
 const device32=()=>{try{return JSON.parse(lsGet(prefKey32)||'null')}catch{return null}};
 const pushError32=code=>Object.assign(new Error(code),{code32:code});
-const pushReady32=HOSTED&&'serviceWorker'in navigator?navigator.serviceWorker.register('sw.js?v=1.22.4',{updateViaCache:'none'}).then(()=>navigator.serviceWorker.ready).catch(()=>null):Promise.resolve(null);
 const offset32=()=>-new Date().getTimezoneOffset();
-const canPush32=()=>window.isSecureContext&&'serviceWorker'in navigator&&'Notification'in window&&'PushManager'in window;
+const canPush32=()=>HOSTED&&window.isSecureContext&&'serviceWorker'in navigator&&'Notification'in window&&'PushManager'in window;
+const iosTab32=()=>IS_IOS&&!isStandalone();
+const muted32=d=>!!d?.off||(!d?.id&&!d?.pending&&save.remind===false);
+const choices32=d=>d?.pending||d?.mask||7;
+const optKey32=prefKey32+'-off';
+const optedOut32=d=>muted32(d)||lsGet(optKey32)==='1';
+const keyBytes32=()=>Uint8Array.from(atob(appKey32.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+// Neither WebKit subscription calls nor serviceWorker.ready accept AbortSignal.
+function bounded32(p,ms,code,cancel){
+ let timer;
+ const end=new Promise((_,reject)=>{timer=setTimeout(()=>{reject(pushError32(code));cancel?.()},ms)});
+ return Promise.race([p,end]).finally(()=>clearTimeout(timer))
+}
+let regWork32=null,task32=null,phase32='',lastTry32=0,needsTap32=false;
+function registration32(){
+ if(regWork32)return regWork32;
+ if(!HOSTED||!('serviceWorker'in navigator))return Promise.reject(pushError32('worker'));
+ regWork32=bounded32((async()=>{
+  const worker=await navigator.serviceWorker.register('sw.js?v=1.22.4-push2',{updateViaCache:'none'});
+  return worker?.active?worker:await navigator.serviceWorker.ready
+ })(),6500,'worker').catch(()=>{regWork32=null;throw pushError32('worker')});
+ return regWork32
+}
+if(HOSTED&&'serviceWorker'in navigator)registration32().catch(()=>{});
 async function request32(path,args,keep=false){
- const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),path==='publish'||path==='next'?44000:16500);
- try{
-  const r=await fetch(pushAPI32+path,{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify(args),cache:'no-store',keepalive:keep,signal:controller.signal});
-  const data=await r.json();if(!r.ok||data.error)throw pushError32(data.error||'network');
+ const controller=new AbortController(),timeout=path==='publish'||path==='next'?44000:path==='test'?12000:9500;
+ return bounded32((async()=>{
+  let r,data;
+  try{
+   r=await fetch(pushAPI32+path,{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify(args),cache:'no-store',keepalive:keep,signal:controller.signal});
+   data=await r.json()
+  }catch{throw pushError32('network')}
+  if(!r.ok||!data||data.error)throw pushError32(data?.error||'network');
   return data
- }finally{clearTimeout(timer)}
+ })(),timeout,'network',()=>controller.abort())
 }
 function notePlayed(){if(!HOSTED)return;touchPush32(false);
  if('caches' in window)caches.open('orbita-state').then(c=>c.put(new URL('__last-play',location.href).href,new Response(String(Date.now())))).catch(()=>{})}
 function keepDevice32(s){
- if(s)localStorage.setItem(prefKey32,JSON.stringify(s));else localStorage.removeItem(prefKey32);
+ try{
+  if(s)localStorage.setItem(prefKey32,JSON.stringify(s));else localStorage.removeItem(prefKey32);
+ }catch{throw pushError32('storage')}
  refreshInstallLink()
 }
-async function enroll32(sub,mask,old){
- const key=old?.key||pushRandom32(),previous=old?.id;
- if(!old)keepDevice32({key,mask:0});
- const r=await request32('subscribe',{sub:sub.toJSON(),key,appKey:appKey32,previous,mask,offset:offset32()});
- if(!r.id||r.mask!==mask)throw pushError32('network');
- keepDevice32({id:r.id,key,mask,active:Date.now()});
- try{const reg=await pushReady32;await reg?.periodicSync?.unregister('orbita-remind')}catch{}
+function progress32(s){
+ phase32=s;
+ $('push32')?.progress32?.(s)
 }
-let updating32=false;
-async function touchPush32(force=false,leaving=false){
- const d=device32();if(updating32||!d?.id||(!force&&Date.now()-d.active<20*60000))return;
- updating32=true;
- try{
-  if(leaving){await request32('active',{id:d.id,key:d.key,offset:offset32()},true);return}
-  const reg=await pushReady32;if(!reg?.pushManager)return;
-  const sub=await reg.pushManager.getSubscription();
-  if(!sub||Notification.permission!=='granted'){
-   if(Notification.permission==='denied'||!sub){
-    await request32('off',{id:d.id,key:d.key}).catch(()=>{});
-    if(device32()?.id===d.id)keepDevice32(null)
-   }
-   return
+function single32(fn){
+ if(task32)return task32;
+ // Invoke immediately to preserve the user gesture on the permission/subscribe button.
+ const p=fn().finally(()=>{if(task32===p){task32=null;phase32=''}});
+ task32=p;
+ return p
+}
+function lookup32(reg){
+ return bounded32(reg.pushManager.getSubscription(),3400,'lookup')
+}
+function createSub32(reg){
+ progress32('Получаем адрес для уведомлений на этом телефоне…');
+ // Sometimes the browser has already saved the subscription but the
+ // original promise is still pending. Read it again without another prompt.
+ const timers=[];
+ const pending=reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:keyBytes32()});
+ const recover=new Promise(resolve=>{
+  for(const ms of [2200,6400])timers.push(setTimeout(()=>{
+   lookup32(reg).then(s=>{if(s?.endpoint)resolve(s)}).catch(()=>{})
+  },ms))
+ });
+ return bounded32(Promise.race([pending,recover]),10000,'subscribe').finally(()=>timers.forEach(clearTimeout))
+}
+async function getPermission32(){
+ if(Notification.permission==='granted')return;
+ if(Notification.permission==='denied')throw pushError32('permission');
+ progress32('Разреши уведомления в системном окне телефона.');
+ const state=await bounded32(Notification.requestPermission(),18000,'permissionWait');
+ if(state!=='granted')throw pushError32('permission')
+}
+function wire32(sub){
+ let json;
+ try{json=sub.toJSON?.()}catch{}
+ const part=k=>{
+  const raw=json?.keys?.[k];
+  if(typeof raw==='string'&&raw)return raw.replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+  const bytes=sub.getKey?.(k);
+  if(!bytes)throw pushError32('subscription');
+  return b64push32(bytes)
+ };
+ return {endpoint:sub.endpoint,keys:{auth:part('auth'),p256dh:part('p256dh')}}
+}
+function retireLocal32(reg){
+ try{reg?.periodicSync?.unregister('orbita-remind')?.catch(()=>{})}catch{}
+}
+async function enroll32(sub,mask,reg){
+ if(!sub?.endpoint)throw pushError32('subscription');
+ const old=device32();
+ if(optedOut32(old)||Notification.permission!=='granted')throw pushError32('permission');
+ const key=old?.key||pushRandom32(),previous=old?.id;
+ keepDevice32({...old,key,pending:mask});
+ progress32('Сохраняем подписку на сервере «Орбиты»…');
+ const r=await request32('subscribe',{sub:wire32(sub),key,appKey:appKey32,previous,mask,offset:offset32()});
+ if(!r.id||r.mask!==mask)throw pushError32('network');
+ const latest=device32();
+ if(optedOut32(latest)||latest?.key!==key){
+  if(optedOut32(latest))request32('off',{id:r.id,key},true).catch(()=>{});
+  throw pushError32('changed')
+ }
+ keepDevice32({id:r.id,key,mask,active:Date.now()});needsTap32=false;
+ retireLocal32(reg);
+ return sub
+}
+async function turnOff32(reg,sub){
+ const d=device32();
+ // Remember a deliberate opt-out separately from the player's cloud save.
+ lsSet(optKey32,'1');save.remind=false;persist();needsTap32=false;
+ if(d)keepDevice32({...d,off:true,pending:0});
+ progress32('Отключаем уведомления на этом телефоне…');
+ const drop=async()=>{
+  if(d?.id&&d?.key)await request32('off',{id:d.id,key:d.key},true);
+  if(device32()?.off)keepDevice32(null)
+ };
+ const unsubscribe=async()=>{
+  reg=reg||await registration32();
+  retireLocal32(reg);
+  const current=sub||await lookup32(reg);
+  if(current&&lsGet(optKey32)==='1')await bounded32(current.unsubscribe(),3800,'lookup')
+ };
+ const [remote]=await Promise.allSettled([drop(),unsubscribe()]);
+ if(remote.status==='rejected')throw pushError32('off')
+}
+async function restore32(){
+ const d=device32();
+ if(optedOut32(d)){
+  if(d?.off)await turnOff32(null,null);
+  return
+ }
+ if(Notification.permission!=='granted'){
+  if(Notification.permission==='denied'&&d?.id&&d.key){
+   await request32('off',{id:d.id,key:d.key},true);
+   if(device32()?.id===d.id)keepDevice32({key:d.key,mask:choices32(d)})
   }
-  const id=b64push32(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(sub.endpoint)));
-  if(id!==d.id){if(device32()?.id===d.id)await enroll32(sub,d.mask,d);return}
-  try{
-   await request32('active',{id:d.id,key:d.key,offset:offset32()});
-   if(device32()?.id===d.id)keepDevice32({...d,active:Date.now()})
-  }catch(err){if(err.code32==='missing'&&device32()?.id===d.id)await enroll32(sub,d.mask,d)}
- }catch{}finally{updating32=false}
+  return
+ }
+ progress32('Проверяем подписку на этом устройстве…');
+ const reg=await registration32();if(!reg?.pushManager)throw pushError32('worker');
+ const sub=await lookup32(reg);
+ if(document.hidden||Notification.permission!=='granted'||optedOut32(device32()))return;
+ if(!sub){
+  // Never ask for permission at startup. Some browsers require a fresh tap
+  // even when an older version of the game already has permission.
+  if(needsTap32)return;
+  try{return await enroll32(await createSub32(reg),choices32(d),reg)}
+  catch(e){if(e.name==='NotAllowedError'||e.code32==='subscribe')needsTap32=true;throw e}
+ }
+ if(!d?.id||!d.key||d.pending)return enroll32(sub,choices32(d),reg);
+ const id=b64push32(await bounded32(crypto.subtle.digest('SHA-256',new TextEncoder().encode(sub.endpoint)),2500,'lookup'));
+ if(id!==d.id)return enroll32(sub,choices32(d),reg);
+ try{
+  const result=await request32('active',{id:d.id,key:d.key,offset:offset32()});
+  if(device32()?.id===id&&!optedOut32(device32()))keepDevice32({...d,mask:result.mask||d.mask,active:Date.now()});
+  retireLocal32(reg);return sub
+ }catch(err){
+  if(err.code32==='missing'&&device32()?.id===id)return enroll32(sub,choices32(d),reg);
+  throw err
+ }
+}
+function touchPush32(force=false,leaving=false){
+ if(!canPush32()||iosTab32()||task32||(!leaving&&$('push32')))return;
+ const d=device32(),t=Date.now();
+ if(leaving){
+  if(d?.id&&!optedOut32(d)&&Notification.permission==='granted')request32('active',{id:d.id,key:d.key,offset:offset32()},true).catch(()=>{});
+  return
+ }
+ if(document.hidden||(!force&&t-(d?.active||0)<1200000)||t-lastTry32<5000)return;
+ if(optedOut32(d)&&!d?.off)return;
+ if(Notification.permission!=='granted'&&!d?.id)return;
+ lastTry32=t;
+ single32(restore32).catch(()=>{})
 }
 function pushPanel32(){
  if($('push32'))return;
  const view=document.createElement('section');view.className='o-anim';view.id='push32';view.setAttribute('role','dialog');view.setAttribute('aria-modal','true');view.setAttribute('aria-label','Уведомления');
- const old=document.activeElement,ios=IS_IOS&&!isStandalone(),d=device32(),mask=d?.mask||7;
+ const old=document.activeElement,ios=IS_IOS&&!isStandalone(),d=device32(),mask=choices32(d);
  const options=[[4,'Старт админ-абьюза','Сразу после запуска бонуса'],[2,'Объявления','Новости от команды «Орбиты»'],[1,'Напоминания','После 6 часов без игры, с 09:00 до 21:00']];
  view.innerHTML=`<article>
   <div class="sig32"><svg viewBox="0 0 64 64" width="56" height="56" aria-hidden="true"><defs><linearGradient id="bell32" x2=".4" y2="1"><stop stop-color="#fff5a8"/><stop offset="1" stop-color="#ffac37"/></linearGradient></defs><path d="M25 51q7 13 14 0M28 11a5 5 0 1 1 8 0C53 17 45 34 55 42Q58 47 49 47H15Q6 47 9 42C19 34 11 17 28 11" fill="url(#bell32)" stroke="#ffedac" stroke-width="2"/><path d="M8 26Q8 14 18 9M46 9Q56 14 56 26" fill="none" stroke="#90fbff" stroke-width="3" stroke-linecap="round"/></svg></div>
   <h2>Уведомления</h2><p class="signal32" aria-live="polite"></p>
   <div class="options32">${options.map(([v,title,hint])=>`<label><span>${title}<small>${hint}</small></span><input type="checkbox" value="${v}" ${(mask&v)?'checked':''}></label>`).join('')}</div>
-  <p class="info32">Подписка действует на этом устройстве. Сервер хранит выбранные категории, время активности и часовой пояс. Отключение удаляет подписку.</p>
-  <button type="button" class="enable32"></button><button type="button" class="try32">Проверить на этом устройстве</button><button type="button" class="off32">Отключить все</button><button type="button" class="done32">Закрыть</button></article>`;
+  <p class="info32">Подписка привязана к этому устройству. Служба хранит адрес доставки в зашифрованном виде, категории, время активности и часовой пояс. При отключении подписка удаляется.</p>
+  <button type="button" class="enable32"></button><button type="button" class="try32">Проверить на этом устройстве</button><button type="button" class="later32">Тест через 12 секунд</button><button type="button" class="off32">Отключить все</button><button type="button" class="done32">Закрыть</button></article>`;
  document.body.appendChild(view);
- const q=s=>view.querySelector(s),label=q('.signal32'),enable=q('.enable32'),test=q('.try32'),off=q('.off32'),done=q('.done32'),flags=Array.from(view.querySelectorAll('input'));
+ const q=s=>view.querySelector(s),label=q('.signal32'),enable=q('.enable32'),test=q('.try32'),later=q('.later32'),off=q('.off32'),done=q('.done32'),flags=Array.from(view.querySelectorAll('input'));
  const value=()=>flags.reduce((m,b)=>m|(b.checked?+b.value:0),0);
- let reg=null,busy=false,sub=null,connected=false,checking=false;
+ const blocked=()=>ios||!canPush32()||Notification.permission==='denied';
+ let reg=null,busy=false,sub=null,connected=false,retry=false,edited=false;
  function say(s){label.textContent=s}
+ view.progress32=say;
  function draw(){
-  const blocked=ios||!canPush32()||Notification.permission==='denied';
-  const ready=!!reg?.pushManager;
-  enable.hidden=blocked;enable.disabled=busy||!ready||!value()||(connected&&device32()?.mask===value());
-  enable.textContent=connected?(device32()?.mask===value()?'Уведомления включены':'Сохранить выбор'):'Включить уведомления';
-  flags.forEach(f=>f.disabled=busy||blocked);
-  test.hidden=!connected||blocked;off.hidden=!device32()?.id&&!sub&&!save.remind;
-  off.disabled=test.disabled=busy;done.disabled=busy&&!checking;
+  const blockedHere=blocked(),d=device32(),same=connected&&d?.mask===value()&&!d?.pending;
+  enable.hidden=blockedHere;enable.disabled=busy||!value()||same;
+  enable.textContent=same?'Уведомления включены':retry?'Попробовать ещё раз':connected?'Сохранить выбор':'Включить уведомления';
+  flags.forEach(f=>f.disabled=busy||blockedHere);
+  test.hidden=later.hidden=!connected||blockedHere;
+  off.hidden=!d?.off&&(optedOut32(d)||(!d?.id&&!d?.pending&&!sub&&!save.remind));
+  off.textContent=d?.off?'Повторить отключение':'Отключить все';
+  off.disabled=test.disabled=later.disabled=busy;
+  done.disabled=false;view.setAttribute('aria-busy',String(busy))
  }
  function status(){
   if(ios)return 'В Safari нажми «Поделиться» и «На экран Домой». Включи «Открыть как веб-приложение» и запусти «Орбиту» с иконки.';
   if(!canPush32())return IS_IOS?'Нужна iOS 16.4 или новее. Открой игру с экрана «Домой».':'Открой игру в обычном режиме Chrome и проверь поддержку уведомлений.';
   if(Notification.permission==='denied')return IS_IOS?'Разреши уведомления для «Орбиты» в настройках iPhone.':'Разреши уведомления сайта в Chrome и уведомления приложения в настройках телефона.';
-  return connected?'Подписка активна на этом устройстве.':'Выбери, что получать, даже когда игра закрыта.'
+  if(device32()?.off)return 'Отписка ещё не подтверждена сервером. Проверь интернет и повтори отключение.';
+  if(connected)return 'Подписка активна на этом устройстве.';
+  if(Notification.permission==='granted'&&!optedOut32(device32()))return 'Разрешение уже есть. Нажми кнопку ниже, чтобы завершить подключение.';
+  return 'Выбери, что получать, даже когда игра закрыта.'
  }
- const errors={slow:'Подожди 30 секунд перед следующей проверкой.',subscription:'Устройство не удалось подписать. Попробуй обновить браузер.',version:'Обнови игру, чтобы подключить уведомления.',device:'Эта подписка устарела. Нажми «Отключить все» и подключи заново.',missing:'Подписка истекла. Подключи уведомления заново.',send:'Служба доставки не приняла сообщение. Попробуй позже.'};
+ const errors={
+  worker:'Игра не загрузила службу уведомлений. Проверь интернет и повтори.',
+  permission:'Нет разрешения. Нажми «Включить уведомления» и выбери «Разрешить».',
+  permissionWait:'Телефон не подтвердил разрешение. Проверь настройки уведомлений и повтори.',
+  lookup:'Телефон не ответил при проверке подписки. Попробуй подключиться ещё раз.',
+  subscribe:IS_IOS?'iPhone не вернул адрес подписки. Проверь интернет и разрешение для «Орбиты», затем повтори.':'Браузер не вернул адрес подписки. Проверь интернет и повтори.',
+  gesture:'Чтобы закончить подключение, нажми кнопку ещё раз.',
+  subscription:'Телефон не передал данные подписки. Обнови браузер и повтори.',
+  storage:'Не удалось сохранить подписку на телефоне. Проверь, что хранилище сайта доступно.',
+  network:'Служба уведомлений не ответила. Проверь подключение к интернету и повтори.',
+  slow:'Между проверками должно пройти 30 секунд.',
+  version:'Обнови игру, чтобы подключить уведомления.',
+  device:'Эта подписка устарела. Нажми «Отключить все» и подключи заново.',
+  missing:'Подписка истекла. Подключи уведомления заново.',
+  send:'Служба доставки не приняла сообщение. Попробуй позже.',
+  off:'Сервер пока не подтвердил отключение. Проверь интернет и повтори отключение.',
+  changed:'Выбор изменился на этом устройстве. Открой настройки ещё раз.'
+ };
+ function message(err){
+  if(blocked())return status();
+  if(err.name==='NotAllowedError'&&Notification.permission==='granted')return errors.gesture;
+  if(err.name==='InvalidStateError')return errors.device;
+  if(err.name==='NotAllowedError')return errors.permission;
+  if(err.name==='AbortError'||err.name==='NotSupportedError')return errors.subscribe;
+  return errors[err.code32]||errors.network
+ }
  async function run(fn){
   if(busy)return;busy=true;draw();
   try{await fn()}catch(err){
-   if(err.code32==='missing')connected=false;
-   say(window.Notification&&Notification.permission==='denied'?status():errors[err.code32]||'Не удалось связаться со службой уведомлений. Проверь интернет и повтори.')
+   if(['missing','device','changed'].includes(err.code32))connected=false;
+   retry=!connected;say(message(err))
   }finally{busy=false;draw()}
  }
- flags.forEach(f=>f.onchange=()=>{say(value()?'Нажми кнопку ниже, чтобы сохранить выбор.':'Для полной отписки нажми «Отключить все».');draw()});
- enable.onclick=()=>run(async()=>{
-  const flags32=value();
-  say('Подключаем устройство…');
-  // Subscribe within the tap itself so iOS doesn't lose the gesture.
-  if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:Uint8Array.from(atob(appKey32.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))});
-  await enroll32(sub,flags32,device32());connected=true;say('Готово! Проверь доставку кнопкой ниже.')
- });
- test.onclick=()=>run(async()=>{
-  say('Отправляем только на этот телефон…');
-  const r=await request32('test',device32());
-  if(!r.accepted)throw pushError32('send');
-  say('Служба приняла проверку. Посмотри в центре уведомлений.')
- });
- off.onclick=()=>run(async()=>{
+ const inspect=()=>run(async()=>{
+  let fault=null;
+  if(task32){say(phase32||'Проверяем подписку…');try{sub=await task32||null}catch(e){fault=e}}
+  if(!view.isConnected||blocked()){say(status());return}
+  if(!reg){say('Подготавливаем уведомления…');reg=await registration32()}
+  if(!reg?.pushManager){reg=null;throw pushError32('worker')}
   const current=device32();
-  if(current?.id)await request32('off',{id:current.id,key:current.key});
-  connected=false;keepDevice32(null);save.remind=false;persist();
-  try{await reg?.periodicSync?.unregister('orbita-remind')}catch{}
-  if(sub){await sub.unsubscribe();sub=null}say('Уведомления отключены на этом устройстве.')
+  if(!edited)flags.forEach(f=>f.checked=!!(choices32(current)&Number(f.value)));
+  if(!sub&&Notification.permission==='granted'){
+   say('Проверяем подписку на этом телефоне…');
+   sub=await lookup32(reg)
+  }
+  connected=!!(sub&&current?.id&&!current.pending&&!optedOut32(current)&&Notification.permission==='granted');
+  retry=!connected&&!!fault;
+  say(retry?message(fault):status())
  });
- const close=()=>{if(busy&&!checking)return;view.remove();window.removeEventListener('keydown',back,true);old?.focus?.({preventScroll:true})};
+ flags.forEach(f=>f.onchange=()=>{edited=true;retry=false;say(value()?'Нажми кнопку ниже, чтобы сохранить выбор.':'Для полной отписки нажми «Отключить все».');draw()});
+ enable.onclick=()=>{
+  if(!reg)return inspect();
+  return run(()=>single32(async()=>{
+   const selection=value();
+   if(Notification.permission!=='granted')await getPermission32();
+   if(Notification.permission!=='granted')throw pushError32('permission');
+   const prev=device32();
+   keepDevice32({...prev,key:prev?.key||pushRandom32(),pending:selection,off:false});
+   lsSet(optKey32,null);save.remind=true;persist();
+   if(!sub)sub=await createSub32(reg);
+   await enroll32(sub,selection,reg);connected=true;retry=false;edited=false;
+   say('Готово! Можно проверить доставку даже после закрытия игры.')
+  }))
+ };
+ function selfTest(delay){
+  return run(async()=>{
+   const d=device32();
+   if(!connected||!d?.id||optedOut32(d))throw pushError32('missing');
+   say(delay?'Готовим проверку только для этого телефона…':'Отправляем только на этот телефон…');
+   const r=await request32('test',{id:d.id,key:d.key,...(delay?{after:12}:{})});
+   if(delay&&r.scheduled===12){say('Закрой «Орбиту» сейчас. Сервер отправит тест через 12 секунд только на этот телефон.');return}
+   if(!r.accepted)throw pushError32('send');
+   say('Служба приняла проверку. Посмотри в центре уведомлений.')
+  })
+ }
+ test.onclick=()=>selfTest(false);later.onclick=()=>selfTest(true);
+ off.onclick=()=>run(()=>single32(async()=>{
+  connected=false;retry=false;
+  await turnOff32(reg,sub);sub=null;
+  say('Уведомления отключены на этом устройстве.')
+ }));
+ const close=()=>{view.remove();window.removeEventListener('keydown',back,true);old?.focus?.({preventScroll:true})};
  const back=ev=>{if(ev.key==='Escape'){ev.stopImmediatePropagation();close()}};
  window.addEventListener('keydown',back,true);done.onclick=close;
  say(status());draw();done.focus({preventScroll:true});
- if(!ios&&canPush32()&&Notification.permission!=='denied'){checking=true;run(async()=>{
-  reg=await Promise.race([pushReady32,new Promise(resolve=>setTimeout(()=>resolve(null),8000))]);
-  if(!reg?.pushManager){say('Обнови игру с интернетом и открой уведомления ещё раз.');return}
-  sub=await reg.pushManager.getSubscription();
-  connected=!!(sub&&device32()?.id&&Notification.permission==='granted');
-  say(status())
- }).finally(()=>{checking=false;draw()})}
+ if(!blocked())inspect()
 }
 $('goRemind').onclick=pushPanel32;
-if(device32()?.id)touchPush32(true);
+touchPush32(true);
 document.addEventListener('visibilitychange',()=>touchPush32(true,document.hidden));
+window.addEventListener('online',()=>{lastTry32=0;touchPush32(true)});
 setInterval(()=>{if(!document.hidden)touchPush32()},25*60000);
 
 screen('scrMain');refreshInstallLink();
