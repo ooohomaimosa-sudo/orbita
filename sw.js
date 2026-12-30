@@ -1,5 +1,5 @@
 /* Орбита: service worker. Offline cache for the app files + gentle "come back and play" reminders. */
-const CACHE='orbita-v1.22.3.3';
+const CACHE='orbita-v1.22.4';
 const SHELL=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png','icon-maskable-512.png','apple-touch-icon.png','badge-96.png','icon-ny-192.png','icon-ny-512.png','icon-ny-maskable-512.png','apple-touch-icon-ny.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith('orbita-v')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
@@ -25,15 +25,34 @@ async function remind(){
   await self.registration.showNotification(title,{body,icon:'icon-192.png',badge:'badge-96.png',tag:'orbita-remind',data:{url:'./'}});
   await c.put(stateKey('__last-remind'),new Response(String(now)));
 }
-// Android Chrome, installed app: the phone wakes this up in the background, about once a day
-self.addEventListener('periodicsync',e=>{if(e.tag==='orbita-remind')e.waitUntil(remind())});
-// Push from a server (needed for iPhone). Payload: {"title":"…","body":"…"}; without a payload a random reminder is shown.
+// Older Android installs may have a local reminder. Never run both systems together.
+self.addEventListener('periodicsync',e=>{
+ if(e.tag==='orbita-remind')e.waitUntil((async()=>{
+  if(self.registration.pushManager&&await self.registration.pushManager.getSubscription())return;
+  await remind()
+ })())
+});
 self.addEventListener('push',e=>{
-  let d=null;try{d=e.data&&e.data.json()}catch(_){}
-  const[t,b]=d&&d.title?[d.title,d.body||'']:MESSAGES[Math.floor(Math.random()*MESSAGES.length)];
-  e.waitUntil(self.registration.showNotification(t,{body:b,icon:'icon-192.png',badge:'badge-96.png',tag:'orbita-remind',data:{url:'./'}}));
+ e.waitUntil((async()=>{
+  let d={};try{d=e.data?.json()||{}}catch{}
+  const [title,body]=MESSAGES[Math.floor(Math.random()*MESSAGES.length)];
+  const kind=['abuse','back','news','test'].includes(d.kind)?d.kind:'back';
+  const tag='orbita-'+kind+(kind==='news'?'-'+String(d.id||'').slice(0,55):'');
+  await self.registration.showNotification(typeof d.title==='string'?d.title.slice(0,72):title,{
+   body:typeof d.body==='string'?d.body.slice(0,180):body,
+   lang:'ru',icon:new URL('icon-192.png',self.registration.scope).href,
+   badge:new URL('badge-96.png',self.registration.scope).href,
+   tag,data:{kind,id:String(d.id||'').slice(0,64)}
+  })
+ })())
 });
 self.addEventListener('notificationclick',e=>{
-  e.notification.close();
-  e.waitUntil(self.clients.matchAll({type:'window',includeUncontrolled:true}).then(ws=>{for(const w of ws){if('focus' in w)return w.focus()}return self.clients.openWindow('./')}));
+ e.notification.close();
+ e.waitUntil((async()=>{
+  const home=self.registration.scope,windows=await self.clients.matchAll({type:'window',includeUncontrolled:true});
+  for(const w of windows){
+   if(w.url.startsWith(home)&&w.focus)try{await w.focus();return}catch{}
+  }
+  await self.clients.openWindow(home)
+ })())
 });
