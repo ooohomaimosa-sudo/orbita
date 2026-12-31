@@ -1,6 +1,9 @@
 /* Орбита: service worker. Offline cache for the app files + gentle "come back and play" reminders. */
-const CACHE='orbita-v1.22.5-atlas9';
+const CACHE='orbita-v1.22.5.1';
 const SHELL=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png','icon-maskable-512.png','apple-touch-icon.png','badge-96.png','icon-ny-192.png','icon-ny-512.png','icon-ny-maskable-512.png','apple-touch-icon-ny.png',
+ 'events/season125/race.webp',
+ 'events/season125/guide.webp',
+ 'events/season125/fusion.webp',
  'events/season125/album.webp',
  'events/season125/comet.webp',
  'events/season125/expedition.webp',
