@@ -1,7 +1,8 @@
 /* Орбита: service worker. Offline cache for the app files + gentle "come back and play" reminders. */
-const CACHE='orbita-v1.22.5.7';
+const CACHE='orbita-v1.22.5.8';
+const MEDIA58='orbita-media-58';
 const SHELL=['manifest.webmanifest','icon-192.png','icon-512.png','icon-maskable-512.png','apple-touch-icon.png','badge-96.png','icon-ny-192.png','icon-ny-512.png','icon-ny-maskable-512.png','apple-touch-icon-ny.png'];
-// Event sprites and puzzle illustrations travel inside the page. A missing
+// Event art and album cards load when selected. A missing
 // optional icon must not cancel installation or replace the last usable game.
 const home53=new URL('index.html',self.registration.scope).href;
 const folder53=new URL('./',self.registration.scope).pathname;
@@ -24,6 +25,16 @@ self.addEventListener('install',e=>e.waitUntil((async()=>{
 })()));
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
  const keys=await caches.keys();
+ // Retain selected tracks from the previous release, without retaining its HTML.
+ const previous='orbita-v1.22.5.7';
+ if(keys.includes(previous))try{
+  const src=await caches.open(previous),dest=await caches.open(MEDIA58);
+  for(const key of await src.keys()){
+   if(!key.url.startsWith(self.registration.scope+'sound57/'))continue;
+   const res=await src.match(key);
+   if(valid53(res,'track'))await dest.put(key,res).catch(()=>{})
+  }
+ }catch{}
  await Promise.all(keys.filter(k=>k.startsWith('orbita-v')&&k!==CACHE).map(k=>caches.delete(k)));
  await self.clients.claim()
 })()));
@@ -31,6 +42,7 @@ self.addEventListener('fetch',e=>{
  const req=e.request,url=new URL(req.url);
  if(req.method!=='GET'||url.origin!==location.origin||!url.pathname.startsWith(folder53)||req.headers.has('range'))return;
  const path=url.pathname.slice(folder53.length);
+ if(path==='flight58.html')return;
  // Packed level music is optional, immutable by folder version and fetched
  // as a whole only after a pilot selects it. No up-front catalog download.
  const kind=/^sound57\/[ab](?:[0-9]|[12][0-9]|3[01])\.mp3$/.test(path)?'track':
@@ -40,7 +52,7 @@ self.addEventListener('fetch',e=>{
  if(!kind)return;
  const key=kind==='page'?home53:req;
  e.respondWith((async()=>{
-  const cache=await caches.open(CACHE).catch(()=>null);
+  const cache=await caches.open(kind==='track'||path.startsWith('art58/')?MEDIA58:CACHE).catch(()=>null);
   const old=async()=>cache&&cache.match(key).catch(()=>null);
   if(kind==='icon'||kind==='track'){
    const cached=await old();
