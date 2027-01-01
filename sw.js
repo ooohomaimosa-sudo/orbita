@@ -1,5 +1,5 @@
 /* Орбита: service worker. Offline cache for the app files + gentle "come back and play" reminders. */
-const CACHE='orbita-v1.22.5.8';
+const CACHE='orbita-v1.22.5.9';
 const MEDIA58='orbita-media-58';
 const SHELL=['manifest.webmanifest','icon-192.png','icon-512.png','icon-maskable-512.png','apple-touch-icon.png','badge-96.png','icon-ny-192.png','icon-ny-512.png','icon-ny-maskable-512.png','apple-touch-icon-ny.png'];
 // Event art and album cards load when selected. A missing
@@ -58,6 +58,31 @@ self.addEventListener('fetch',e=>{
    const cached=await old();
    if(valid53(cached,kind))return cached
   }
+  // Don't strand a returning player on a stalled connection. Explicit
+  // refreshes and release links still request the latest page first.
+  if(kind==='page'&&cache&&!url.searchParams.has('v')&&req.cache!=='reload'&&req.cache!=='no-cache'){
+   const response=fetch(req,{cache:'no-cache'}).catch(()=>null);
+   let timer;
+   const timeout=new Promise(resolve=>{timer=setTimeout(()=>resolve('late'),900)});
+   const early=await Promise.race([response,timeout]);clearTimeout(timer);
+   const cached=await old();
+   const usable=valid53(cached,'page');
+   const changed=r=>!usable||!r.headers.get('etag')||r.headers.get('etag')!==cached.headers.get('etag');
+   if(early==='late'&&usable){
+    e.waitUntil(response.then(r=>{
+     if(valid53(r,'page')&&changed(r))return cache.put(key,r)
+    }).catch(()=>{}));
+    return cached
+   }
+   const live=await response;
+   if(valid53(live,'page')){
+    if(changed(live))e.waitUntil(cache.put(key,live.clone()).catch(()=>{}));
+    return live
+   }
+   if(usable)return cached;
+   return live&&!live.ok?live:Response.error()
+  }
+
   let live;
   try{live=await fetch(req,{cache:'no-cache'})}catch{}
   if(valid53(live,kind)){
