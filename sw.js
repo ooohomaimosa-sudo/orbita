@@ -1,5 +1,5 @@
 /* Орбита: service worker. Offline cache for the app files + gentle "come back and play" reminders. */
-const CACHE='orbita-v1.22.5.5-white';
+const CACHE='orbita-v1.22.5.6';
 const SHELL=['manifest.webmanifest','icon-192.png','icon-512.png','icon-maskable-512.png','apple-touch-icon.png','badge-96.png','icon-ny-192.png','icon-ny-512.png','icon-ny-maskable-512.png','apple-touch-icon-ny.png'];
 // Event sprites and puzzle illustrations travel inside the page. A missing
 // optional icon must not cancel installation or replace the last usable game.
