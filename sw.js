@@ -1,5 +1,5 @@
 /* Орбита: service worker. Offline cache for the app files + gentle "come back and play" reminders. */
-const CACHE='orbita-v1.22.5.6';
+const CACHE='orbita-v1.22.5.7';
 const SHELL=['manifest.webmanifest','icon-192.png','icon-512.png','icon-maskable-512.png','apple-touch-icon.png','badge-96.png','icon-ny-192.png','icon-ny-512.png','icon-ny-maskable-512.png','apple-touch-icon-ny.png'];
 // Event sprites and puzzle illustrations travel inside the page. A missing
 // optional icon must not cancel installation or replace the last usable game.
@@ -31,7 +31,10 @@ self.addEventListener('fetch',e=>{
  const req=e.request,url=new URL(req.url);
  if(req.method!=='GET'||url.origin!==location.origin||!url.pathname.startsWith(folder53)||req.headers.has('range'))return;
  const path=url.pathname.slice(folder53.length);
- const kind=(!path||path==='index.html')&&req.mode==='navigate'?'page':
+ // Packed level music is optional, immutable by folder version and fetched
+ // as a whole only after a pilot selects it. No up-front catalog download.
+ const kind=/^sound57\/[ab](?:[0-9]|[12][0-9]|3[01])\.mp3$/.test(path)?'track':
+   (!path||path==='index.html')&&req.mode==='navigate'?'page':
    (req.destination==='image'||/\.(png|webp|svg|jpe?g|ico)$/i.test(path))?'icon':
    path==='manifest.webmanifest'?'manifest':'';
  if(!kind)return;
@@ -39,7 +42,7 @@ self.addEventListener('fetch',e=>{
  e.respondWith((async()=>{
   const cache=await caches.open(CACHE).catch(()=>null);
   const old=async()=>cache&&cache.match(key).catch(()=>null);
-  if(kind==='icon'){
+  if(kind==='icon'||kind==='track'){
    const cached=await old();
    if(valid53(cached,kind))return cached
   }
