@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Орбита · 1.22.5.10</title>
-<meta name="application-version" content="1.22.5.10">
+<title>Орбита · 1.22.5.11</title>
+<meta name="application-version" content="1.22.5.11">
 <meta name="description" content="Полёт по космическому туннелю в ритме музыки: лови басы, уворачивайся от астероидов, прокачивай корабль.">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#07061a">
@@ -15,6 +15,147 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Орбита">
 <style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:dark}body{margin:0;font:14px/1.4 system-ui,-apple-system,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style>
+<script>
+/* The iPhone Home Screen app gets one Web Audio output for the whole launch.
+   Install this before the inline images: a tap while parsing counts too. */
+window.appleLaunch11=(()=>{
+ const apple=navigator.standalone===true||/iPhone|iPad|iPod/.test(navigator.userAgent)||
+   (navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+ const AudioEngine=window.AudioContext||window.webkitAudioContext;
+ if(!apple||!AudioEngine||!document.querySelector('link[rel="manifest"]'))return null;
+ let ctx,volume=90,enabled=true,bus,gain=0,opened=false,activated=false;
+ let cueData,cueBuffer,cueVoice,cueOver=false;
+ let url='',bytes,buffer,voice,offset=0,at=0,wanted=false,job,controller,stream,releaseTimer;
+ try{enabled=localStorage.getItem('o_mu')!=='0';volume=Number(JSON.parse(localStorage.getItem('orbita.player21')||'{}').volume??90)}catch{}
+ const events=['pointerdown','pointerup','touchend','mousedown','click','keydown'];
+ function resume(){
+  if(!ctx||document.hidden||ctx.state==='running')return;
+  try{ctx.resume().catch(()=>{})}catch{}
+ }
+ function activate(e){
+  if(e?.repeat||document.hidden||(!volume&&!opened))return;
+  if(activated&&ctx?.state==='running')return;
+  try{
+   if(!ctx||ctx.state==='closed'){
+    if(volume&&enabled&&navigator.audioSession)try{navigator.audioSession.type='playback'}catch{}
+    ctx=new AudioEngine({latencyHint:'interactive'});
+    bus=ctx.createGain();bus.gain.value=gain;bus.connect(ctx.destination);
+    ctx.onstatechange=()=>{if(ctx.state==='running'){activated=true;begin()}}
+   }
+   // Do this synchronously in the input handler. An earlier pointerdown
+   // may be denied while the touchend of the SAME tap is accepted by WebKit.
+   resume();
+   if(!activated){
+    const pulse=ctx.createBufferSource();
+    pulse.buffer=ctx.createBuffer(1,1,ctx.sampleRate);
+    pulse.connect(ctx.destination);pulse.start();
+    if(ctx.state==='running')activated=true
+   }
+   decodeCue();
+   if(wanted||(!opened&&enabled&&volume))load();
+   begin()
+  }catch{if(!ctx){for(const k of events)window.removeEventListener(k,activate,true);window.appleLaunch11=null}}
+ }
+ function decodeCue(){
+  if(!ctx||!cueData||cueOver)return;
+  const bytes=Uint8Array.from(atob(cueData.split(',')[1]),ch=>ch.charCodeAt(0));
+  cueData=null;
+  ctx.decodeAudioData(bytes.buffer).then(b=>{if(!cueOver)cueBuffer=b},()=>{})
+ }
+ function finishCue(){
+  cueOver=true;cueBuffer=cueData=null;
+  if(cueVoice){try{cueVoice.stop()}catch{}cueVoice.disconnect();cueVoice=null}
+ }
+ function begin(){
+  if(!opened||!wanted||!ctx||ctx.state!=='running'||voice||!buffer||document.hidden)return;
+  const node=ctx.createBufferSource();
+  node.buffer=buffer;node.loop=true;node.connect(bus);
+  offset%=buffer.duration;at=ctx.currentTime;
+  node.start(0,offset);voice=node
+ }
+ function halt(){
+  if(voice){
+   offset=(offset+ctx.currentTime-at)%voice.buffer.duration;
+   voice.stop();voice.disconnect();voice=null
+  }
+  stream?.pause()
+ }
+ function load(){
+  if(!url||job||buffer||stream||(!ctx&&bytes))return;
+  const req=controller=new AbortController(),name=url;
+  job=(async()=>{
+   try{
+    if(!bytes){
+     const response=await fetch(name,{signal:req.signal});
+     if(!response.ok||response.status===206)throw Error('Incomplete track');
+     const data=await response.arrayBuffer();
+     if(req!==controller)return;
+     bytes=data
+    }
+    if(!ctx)return;
+    const data=bytes;bytes=null;
+    const decoded=await ctx.decodeAudioData(data);
+    if(req!==controller)return;
+    buffer=decoded;begin()
+   }catch{
+    if(req!==controller)return;
+    // Keep the system player available on engines without an AAC decoder.
+    stream=new Audio(name);stream.loop=true;stream.volume=gain;
+    if(wanted&&!document.hidden)stream.play().catch(()=>{wanted=false})
+   }finally{if(req===controller)job=null}
+  })()
+ }
+ function discard(){
+  controller?.abort();controller=job=bytes=buffer=null;
+  if(stream){stream.pause();stream.removeAttribute('src');stream.load();stream=null}
+ }
+ function select(name){
+  if(url===name)return;
+  halt();discard();offset=0;url=name;
+  if((!opened&&enabled&&volume)||wanted)load()
+ }
+ const player={
+  select,
+  get volume(){return gain},
+  set volume(v){
+   gain=Math.min(1,Math.max(0,v));
+   if(bus)bus.gain.setTargetAtTime(gain,ctx.currentTime,.025);
+   if(stream)stream.volume=gain
+  },
+  get paused(){return !wanted||!!stream?.paused},
+  play(){
+   clearTimeout(releaseTimer);wanted=true;resume();load();begin();
+   return stream?stream.play():Promise.resolve()
+  },
+  pause(){
+   wanted=false;halt();clearTimeout(releaseTimer);
+   // Do not retain a decoded menu track throughout a flight.
+   releaseTimer=setTimeout(()=>{if(!wanted)discard()},5000)
+  }
+ };
+ function hide(){if(ctx&&ctx.state!=='closed')ctx.suspend().catch(()=>{})}
+ function show(){if(!document.hidden){resume();begin()}}
+ for(const type of events)window.addEventListener(type,activate,{capture:true,passive:true});
+ document.addEventListener('visibilitychange',()=>document.hidden?hide():show());
+ window.addEventListener('pagehide',hide);window.addEventListener('pageshow',show);
+ return {
+  cache(data){cueData=data;decodeCue()},
+  get ready(){return activated||ctx?.state==='running'},
+  fly(){
+   if(cueOver||document.hidden||!cueBuffer||!ctx||ctx.state!=='running')return;
+   cueOver=true;cueVoice=ctx.createBufferSource();cueVoice.buffer=cueBuffer;
+   const amp=ctx.createGain();amp.gain.value=volume/100;
+   cueVoice.connect(amp);amp.connect(ctx.destination);cueVoice.start()
+  },
+  finishCue,select,activate,resume,
+  take(){
+   finishCue();opened=true;
+   for(const type of events)window.removeEventListener(type,activate,true);
+   return player
+  }
+ }
+})();
+</script>
 </head>
 <body>
 <style>
@@ -47,8 +188,7 @@ window.studio55=new Promise(resolve=>{
  const events=['pointerdown','touchstart','touchend','click','keydown'];
  let vol=90;
  try{vol=JSON.parse(localStorage.getItem('orbita.player21')||'{}').volume??90}catch{}
- // One persistent element. In particular, Safari grants playback to the
- // element the player touched, even when its source changes for the menu.
+ // Native WebViews and other browsers keep the existing media path.
  const media=document.createElement('audio');
  media.preload='auto';media.playsInline=true;media.setAttribute('playsinline','');
  vol=Math.max(0,Math.min(100,Number(vol)||0));
@@ -66,7 +206,7 @@ window.studio55=new Promise(resolve=>{
   armed=true;media.src=clip;media.load()
  }
  function prime(){
-  if(!vol||priming||allowed||hidden||handed||document.hidden)return;
+  if(window.appleLaunch11||!vol||priming||allowed||hidden||handed||document.hidden)return;
   priming=true;const n=++attempt;
   function failed(){
    if(attempt!==n||handed)return;
@@ -83,20 +223,20 @@ window.studio55=new Promise(resolve=>{
  }
  const launch=window.launchSound55={
   tapped:false,
-  cache(data){clip=data;prepare()},
+  cache(data){if(window.appleLaunch11)window.appleLaunch11.cache(data);else{clip=data;prepare()}},
   touch(ev){
    if(ev.repeat||hidden||document.hidden||handed)return;
    launch.tapped=true;prime()
   },
   take(){
    handed=true;attempt++;clip='';media.pause();
-   return media
+   return window.appleLaunch11?.take()||media
   }
  };
  function unlock(ev){
   // Let touchend reach this listener even on browsers that reject touchstart.
   ev.stopImmediatePropagation();
-  if(ev.cancelable&&ev.type!=='touchstart')ev.preventDefault();
+  if(ev.cancelable&&ev.type!=='touchstart'&&ev.type!=='pointerdown')ev.preventDefault();
   launch.touch(ev)
  }
  function done(){
@@ -104,6 +244,7 @@ window.studio55=new Promise(resolve=>{
   for(const name of events)window.removeEventListener(name,unlock,true);
   document.removeEventListener('visibilitychange',focus55);
   window.removeEventListener('pagehide',freeze);window.removeEventListener('pageshow',focus55);
+  window.appleLaunch11?.finishCue();
   if(armed)media.pause();
   clip='';animations=[];
   if(tint)tint.content=previousTint;
@@ -155,6 +296,7 @@ window.studio55=new Promise(resolve=>{
      animations.push(el.animate(motion.map(f=>f[i]),{duration:900,fill:'forwards'}))
    }catch{for(const a of animations)a.cancel();animations=[]}
   }
+  if(window.appleLaunch11){window.appleLaunch11.fly();return}
   if(!armed||hidden||document.hidden)return;
   try{media.play()?.catch(()=>{})}catch{}
  }
@@ -171,7 +313,8 @@ window.studio55=new Promise(resolve=>{
   }
   previous=stamp;
   if(!cueSent&&elapsed>=cue){elapsed=cue;fly()}
-  hint.hidden=!(blocked&&elapsed>95&&elapsed<cue-40);
+  const needsTap=window.appleLaunch11?vol>0&&!window.appleLaunch11.ready:blocked;
+  hint.hidden=!(needsTap&&elapsed>95&&elapsed<cue-40);
   if(!animations.length&&cueSent)draw(elapsed);
   if(elapsed>=end&&(!armed||media.paused||media.ended||elapsed>=end+200)){done();return}
   frame=raf(tick)
@@ -233,7 +376,7 @@ window.launchSound55.cache('data:audio/wav;base64,UklGRjRqBABXQVZFZm10IBAAAAABAA
 </style>
 <section id="boot25" role="status" aria-label="Орбита. Загрузка…">
 <img class="sky25" fetchpriority="high" alt="">
-<header><strong><svg viewBox="0 0 92 80" aria-hidden="true"><defs><linearGradient id="lg25" x2="0" y2="1"><stop stop-color="white"/><stop offset=".52" stop-color="#b6f9ff"/><stop offset="1" stop-color="#9390ff"/></linearGradient></defs><circle cx="44" cy="40" r="22" stroke="url(#lg25)" stroke-width="11" fill="none"/><path d="M16 43Q-14 73 47 48T81 22Q103 24 50 48T16 43" fill="#a5f2ff" stroke="#a5f2ff" stroke-width="2"/><path fill="#fff" d="M78 9l2 8 8 2-8 2-2 8-2-8-8-2 8-2z"/></svg>РБИТА</strong><small>1.22.5.10</small></header>
+<header><strong><svg viewBox="0 0 92 80" aria-hidden="true"><defs><linearGradient id="lg25" x2="0" y2="1"><stop stop-color="white"/><stop offset=".52" stop-color="#b6f9ff"/><stop offset="1" stop-color="#9390ff"/></linearGradient></defs><circle cx="44" cy="40" r="22" stroke="url(#lg25)" stroke-width="11" fill="none"/><path d="M16 43Q-14 73 47 48T81 22Q103 24 50 48T16 43" fill="#a5f2ff" stroke="#a5f2ff" stroke-width="2"/><path fill="#fff" d="M78 9l2 8 8 2-8 2-2 8-2-8-8-2 8-2z"/></svg>РБИТА</strong><small>1.22.5.11</small></header>
 <footer>Загрузка<i>.</i><i>.</i><i>.</i></footer></section>
 <script>
 (function(){
@@ -316,7 +459,7 @@ body:has(#oRace) #raidTag{top:auto;bottom:calc(6px + env(safe-area-inset-bottom)
 })();
 </script>
 <style id="events27">:root{--art0:var(--pic53-art0);--art1:var(--pic53-art1);--art2:var(--pic53-art2);--art3:var(--pic53-art3);--art4:var(--pic53-art4);--art5:var(--pic53-art5);--i0:var(--pic53-i0);--i1:var(--pic53-i1);--i2:var(--pic53-i2);--i3:var(--pic53-i3);--i4:var(--pic53-i4);--i5:var(--pic53-i5);--i6:var(--pic53-i6);--i7:var(--pic53-i7);--i8:var(--pic53-i8);}
-/* Orbit 1.22.5.10 — the event controls share a single layout, including during the reward flight. */
+/* Orbit 1.22.5.11 — the event controls share a single layout, including during the reward flight. */
 :root{--side27:clamp(46px,min(14.6vw,8.85vh),66px);--edge27:clamp(4px,1.6vw,12px);--paper27:radial-gradient(ellipse 90% 390px at 48% 12%,#312676 1%,transparent 97%),linear-gradient(#0f1441,#0a0b29 79%,#121237);--panel27:linear-gradient(155deg,#212e65,#141b49 65%,#171d45);--line27:1px solid #758de757}
 .figure27{display:inline-block;vertical-align:middle;flex:none;width:var(--dim,42px);height:var(--dim,42px);background:var(--pic) center/contain no-repeat;filter:drop-shadow(0 2px 3px #0602348f);pointer-events:none}
 body .events27{position:fixed;top:49%;transform:translateY(-50%);display:flex;flex-flow:column;align-items:center;gap:clamp(6px,1.25vh,11px);pointer-events:none;z-index:296}
@@ -565,7 +708,7 @@ body #oSeq.receipts25.near28:before{display:none}
 .plus28 .figure27,.plus28 svg{display:block;width:32px;height:32px;background:var(--pic) center/contain no-repeat}
 #pulseTest28{margin:8px}#pulseNote28{display:block;padding:0 13px;font-size:13px;color:#a8e8ff}
 
-/* Orbit 1.22.5.10 */
+/* Orbit 1.22.5.11 */
 #oClan.home28{padding-bottom:calc(var(--nav22) + 10px);overflow:hidden}
 #oClan.home28>section,#chat28,.v28>article{display:flex;flex-direction:column;min-height:0;height:100%}
 #oClan.home28>section{gap:9px}
@@ -696,7 +839,7 @@ body #oRace b{width:13px;color:#9befff}
 #oAdm #adminStatus28{color:#7bffde}
 #oAdm #adminStatus28:empty{display:none}
 
-</style><style>/* Орбита 1.22.5.10 */
+</style><style>/* Орбита 1.22.5.11 */
 #boot25.winter29{background:radial-gradient(ellipse at 50% 63%,#2c3274,#060421 64%)}
 #boot25.winter29 .sky25{width:min(100%,52vh);object-position:center 55%;mask-image:linear-gradient(90deg,transparent 0,#000 6%,#000 94%,transparent 100%)}
 @media(max-aspect-ratio:52/100){#boot25.winter29 .sky25{mask-image:none}}
@@ -824,7 +967,7 @@ body:has(#scrMain[hidden],#overlay[hidden],.o-sheet,#oPass,#oAl,#oAdv,#prefs21,#
 @media(max-height:500px){body #oMu{visibility:hidden}}
 
 </style><style>
-/* 1.22.5.10 • выдача призов на текущем экране */
+/* 1.22.5.11 • выдача призов на текущем экране */
 body #oSeq.receipts25{z-index:110200}
 body #oNav.dest30{z-index:110199!important;display:flex!important;visibility:visible!important;pointer-events:none!important;opacity:1!important;transition:none!important}
 #bank30{position:absolute;top:calc(16px + env(safe-area-inset-top,0px));right:max(17px,env(safe-area-inset-right,0px));display:flex;align-items:center;gap:7px;min-height:44px;padding:3px 15px 3px 6px;box-sizing:border-box;border-radius:26px;box-shadow:0 6px 22px #030423bb,inset 0 1px 2px #fff3,0 0 21px #ffae4925;border:1px solid #ffc766aa;background:linear-gradient(140deg,#49334b,#1a183c 60%,#171336);animation:bank30 .34s cubic-bezier(.15,.83,.33,1.22) both}
@@ -909,7 +1052,7 @@ body #oSeq.receipts25:not(.near28){background-color:#05032242}
 #push32 article{max-height:calc(100dvh - 24px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))}
 #push32 .options32 label>span{padding-right:7px}
 </style>
-<style id="orbita125">/* Орбита 1.22.5.10 */
+<style id="orbita125">/* Орбита 1.22.5.11 */
 body #oPass.ice125 .scenery24{background:#16154c var(--pic53-comet) center 46%/cover}
 body #oPass.ice125 .scenery24 h2{background:linear-gradient(#118ecd,#37369c 76%,#182f72);box-shadow:0 3px #105893,0 5px 16px #01103099}
 body :is(#topBass125,#flying125,.bar125,.season125,#guide125,#oAtlas){font-family:var(--ui22,system-ui),sans-serif;font-variant-numeric:tabular-nums}
@@ -5719,7 +5862,7 @@ function registration32(){
  if(regWork32)return regWork32;
  if(!HOSTED||!('serviceWorker'in navigator))return Promise.reject(pushError32('worker'));
  regWork32=bounded32((async()=>{
-  const worker=await navigator.serviceWorker.register('sw.js?v=1.22.5.10',{updateViaCache:'none'});
+  const worker=await navigator.serviceWorker.register('sw.js?v=1.22.5.11',{updateViaCache:'none'});
   return worker?.active?worker:await navigator.serviceWorker.ready
  })(),6500,'worker').catch(()=>{regWork32=null;throw pushError32('worker')});
  return regWork32
@@ -6227,7 +6370,7 @@ function applyBoost(b){if(!b||!b.id||LS('o_b')==b.id||now()>b.until)return;LS('o
 function startAbuse(a){if(!a||!a.id||now()>a.until||(abuse&&abuse.id===a.id)||(abuse&&now()<abuse.until&&a.until<=abuse.until))return;const s=SKIES[a.sky];if(!s)return;
  abuse={...a,start:now()};if(a.id==='ny27'&&(state==='menu'||state==='starting'||state==='over'))guard54=true;else if(s.shield)shield+=1;
  if(a.id==='ny27'){if(state==='play')banner('С Новым годом! Монеты ×10','#ffd166')}else banner('Админ-абьюз: '+s.n+' · монеты ×'+s.mult,'#ff4fd8');setIcon(s.h);document.title='Орбита · '+s.n}
-function endAbuse(){abuse=null;stopSolstice54();setIcon(null);document.title='Орбита · 1.22.5.10'}
+function endAbuse(){abuse=null;stopSolstice54();setIcon(null);document.title='Орбита · 1.22.5.11'}
 
 /* ===== Иконка (вкладка / iOS). Иконку на домашнем экране ОС менять не даёт ===== */
 function setIcon(h){try{setIcon0(h)}catch(e){}}
@@ -6254,20 +6397,22 @@ const banner=(t,c)=>top(t,c||'#8a5cff',9000),toast=t=>top(t,'#ffc857',5000);
 /* ===== Музыка главного экрана ===== */
 function menuTrack29(){
  // У Admin Abuse своя тема в любое время года.
- if(abuse && now()<abuse.until)return 'menu-admin.m4a?v=1.22.5.10';
- return window.winter29()?'menu-newyear.m4a?v=1.22.5.10':'menu-music.m4a?v=1.22.5.10'
+ if(abuse && now()<abuse.until)return 'menu-admin.m4a?v=1.22.5.11';
+ return window.winter29()?'menu-newyear.m4a?v=1.22.5.11':'menu-music.m4a?v=1.22.5.11'
 }
 let curMu='',mu=null,menuBlocked=false,muOn=LS('o_mu')!=='0';
 window.__muStop=()=>{if(mu){mu.pause();mu.volume=0}};
 function setMenuTrack55(){
  const need=menuTrack29();
  if(!mu||need===curMu)return;
- curMu=need;mu.pause();mu.loop=true;mu.volume=0;mu.src=need;mu.load()
+ curMu=need;
+ if(mu.select){mu.select(need);return}
+ mu.pause();mu.loop=true;mu.volume=0;mu.src=need;mu.load()
 }
 window.startMenu55=()=>{
  if(mu)return;
  mu=window.launchSound55.take();
- if(window.launchSound55.tapped)touched25=true;
+ if(window.launchSound55.tapped||window.appleLaunch11?.ready)touched25=true;
  setMenuTrack55();
  // Native WebViews and browsers with media permission need no gesture.
  resumeMenu25()
@@ -7177,7 +7322,7 @@ function openSettings21(){
  ${sw('buffer56','Совместимость звука','Музыка и эффекты через плеер главного меню. Первый запуск трека может занять чуть дольше.',opt21.buffer56)}</section>
  <h3>Эффекты</h3><section>${canFeel25?sw('haptics','Вибрация','Отклик кнопок, полёта и наград',opt21.haptics):'<div class="p21row"><span><b>Вибрация</b><small>Этот браузер не поддерживает вибрацию</small></span></div>'}${canFeel25?'<button class="btn28" type="button" id="pulseTest28">Проверить вибрацию</button><small id="pulseNote28" role="status"></small>':''}${sw('shake','Тряска камеры','При ударах и ускорении',opt21.shake)}${sw('sparks','Частицы','Искры и обломки в полёте',opt21.sparks)}</section>
  <h3>Бета-версия</h3><section class="beta21">${sw('mix','Новая музыка и звуковые эффекты','32 аранжировки и электронный бас',opt21.mix)}${sw('depth','Новая графика','Объёмные корабли и астероиды, обычный туннель',opt21.depth)}</section>
- <p>Изменения сохраняются на этом устройстве.<span class="verGold22">Орбита · 1.22.5.10</span></p><button id="prefDone">Готово</button></article>`;
+ <p>Изменения сохраняются на этом устройстве.<span class="verGold22">Орбита · 1.22.5.11</span></p><button id="prefDone">Готово</button></article>`;
  document.body.append(root);
  if(canFeel25)$('pulseTest28').onclick=()=>{
  const el=$('pulseNote28');if(!opt21.haptics){el.textContent='Сначала включи вибрацию';return}
@@ -7384,7 +7529,7 @@ function resumeMenu25(gesture=false){
 function restoreSound25(gesture=false){
  if(document.hidden)return;
  bg25=false;
- if(gesture){menuBlocked=false;touched25=true}
+ if(gesture){menuBlocked=false;touched25=true;window.appleLaunch11?.activate()}
  resumeMenu25(gesture);
  if(!touched25)return;
  wakeFx25(gesture);
@@ -10881,7 +11026,7 @@ function syncEventRails27(){
  readyMarks51()
 }
 
-// Орбита 1.22.5.10 — ежедневные награды и личная шкала басов.
+// Орбита 1.22.5.11 — ежедневные награды и личная шкала басов.
 
 const jan125=()=>monKey()==='2027-01',dailyOn125=()=>enabled51('daily')&&dayKey()>='2027-01-01';
 const weekly125=[{c:125},{magnet:2,c:150},{pack:2,c:200},{hammer:2,c:250},{pack:5,shield:2,c:300},{life:3,x2:3,c:400},{c:1000,pack:9,hammer:4}];
@@ -13996,7 +14141,7 @@ function tools28(panel,online){
  if(!online||!['owner','admin'].includes(ROLE))return;
  const tool=document.createElement('section');tool.className='toolbox28';
  const action=(id,label)=>'<button data-admin28="'+id+'">'+label+'</button>';
- tool.innerHTML=`<h3>Орбита 1.22.5.10 · Мой профиль</h3>
+ tool.innerHTML=`<h3>Орбита 1.22.5.11 · Мой профиль</h3>
  <div class="adm28"><label>Количество<input id="amount28" type="number" value="1" min="1" max="10000" inputmode="numeric"></label><label>Колода<select id="type28">${tiers22.map(i=>'<option value="'+i+'">'+i+' · '+esc(decks22[i].name)+'</option>').join('')}</select></label></div>
  <div id="pack28"></div>
  ${action('packs','Выдать себе колоды')}${action('stars','Добавить звёзды')}
@@ -14201,6 +14346,7 @@ window.addEventListener('pageshow',window.firstDaily55);
 
 window.readyToPlay25=true;
  festivalClock54();
+ window.appleLaunch11?.select(menuTrack29());
  setInterval(festivalClock54,1000);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)festivalClock54()});
 
@@ -14257,7 +14403,7 @@ window.readyToPlay25=true;
 #oUnpack.gift9 .sender9:not(:focus){text-decoration:none}
 @media(max-height:530px){#oUnpack.gift9 .deal23{--cw:min(51cqw,42cqh,204px)}}
 </style>
-<style id="polish51">/* 1.22.5.10. Reward hints live on the actual targets. The progress label is also the bar. */
+<style id="polish51">/* 1.22.5.11. Reward hints live on the actual targets. The progress label is also the bar. */
 body #topBass125,body #topBass125:active{left:0;right:0;margin-inline:auto;transform:none!important;translate:none!important;transition:filter .12s}
 body #topBass125:active{filter:brightness(1.22)}
 body #oPass .key24>i{background:linear-gradient(#cdff70,#7ae525 22%,#38c117 56%,#1a9410 65%,#4fd420)!important}

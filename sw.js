@@ -1,5 +1,5 @@
 /* Орбита: service worker. Offline cache for the app files + gentle "come back and play" reminders. */
-const CACHE='orbita-v1.22.5.10';
+const CACHE='orbita-v1.22.5.11';
 const MEDIA58='orbita-media-58';
 const SHELL=['manifest.webmanifest','icon-192.png','icon-512.png','icon-maskable-512.png','apple-touch-icon.png','badge-96.png','icon-ny-192.png','icon-ny-512.png','icon-ny-maskable-512.png','apple-touch-icon-ny.png'];
 // Event art and album cards load when selected. A missing
@@ -9,6 +9,7 @@ const folder53=new URL('./',self.registration.scope).pathname;
 function valid53(res,kind){
  if(!res?.ok||res.status===206)return false;
  const mime=(res.headers.get('content-type')||'').toLowerCase();
+ if(kind==='menu')return mime.startsWith('audio/')||mime.startsWith('video/mp4')||mime.startsWith('application/octet-stream');
  return kind==='page'?mime.startsWith('text/html'):kind==='icon'?mime.startsWith('image/'):!mime.startsWith('text/html')
 }
 self.addEventListener('install',e=>e.waitUntil((async()=>{
@@ -45,7 +46,10 @@ self.addEventListener('fetch',e=>{
  if(path==='flight58.html')return;
  // Packed level music is optional, immutable by folder version and fetched
  // as a whole only after a pilot selects it. No up-front catalog download.
- const kind=/^sound57\/[ab](?:[0-9]|[12][0-9]|3[01])\.mp3$/.test(path)?'track':
+ // The Home Screen player asks for a full AAC file, never a partial range.
+ // Store only the requested menu theme, even on a first launch.
+ const isMenu=/^menu-(admin|music|newyear)\.m4a$/.test(path)&&!req.destination;
+ const kind=isMenu?'menu':/^sound57\/[ab](?:[0-9]|[12][0-9]|3[01])\.mp3$/.test(path)?'track':
    (!path||path==='index.html')&&req.mode==='navigate'?'page':
    (req.destination==='image'||/\.(png|webp|svg|jpe?g|ico)$/i.test(path))?'icon':
    path==='manifest.webmanifest'?'manifest':'';
@@ -54,7 +58,7 @@ self.addEventListener('fetch',e=>{
  e.respondWith((async()=>{
   const cache=await caches.open(kind==='track'||path.startsWith('art58/')?MEDIA58:CACHE).catch(()=>null);
   const old=async()=>cache&&cache.match(key).catch(()=>null);
-  if(kind==='icon'||kind==='track'){
+  if(kind==='menu'||kind==='icon'||kind==='track'){
    const cached=await old();
    if(valid53(cached,kind))return cached
   }
