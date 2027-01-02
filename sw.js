@@ -1,7 +1,7 @@
 /* Орбита: service worker. Offline cache for the app files + gentle "come back and play" reminders. */
-const CACHE='orbita-v1.23';
+const CACHE='orbita-v1.23.1';
 const MEDIA58='orbita-media-58';
-const SHELL=['scenes123.webp','art58/orbi71.webp','manifest.webmanifest','icon-192.png','icon-512.png','icon-maskable-512.png','apple-touch-icon.png','badge-96.png','icon-ny-192.png','icon-ny-512.png','icon-ny-maskable-512.png','apple-touch-icon-ny.png'];
+const SHELL=['icons231.webp','planets231.webp','panels231.webp','canyon231.webp','scenes123.webp','art58/orbi71.webp','manifest.webmanifest','icon-192.png','icon-512.png','icon-maskable-512.png','apple-touch-icon.png','badge-96.png','icon-ny-192.png','icon-ny-512.png','icon-ny-maskable-512.png','apple-touch-icon-ny.png'];
 // Event art and album cards load when selected. A missing
 // optional icon must not cancel installation or replace the last usable game.
 const home53=new URL('index.html',self.registration.scope).href;
