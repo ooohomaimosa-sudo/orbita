@@ -1,7 +1,7 @@
 /* Орбита: service worker. Offline cache for the app files + gentle "come back and play" reminders. */
-const CACHE='orbita-v1.22.7';
+const CACHE='orbita-v1.22.7.1';
 const MEDIA58='orbita-media-58';
-const SHELL=['manifest.webmanifest','icon-192.png','icon-512.png','icon-maskable-512.png','apple-touch-icon.png','badge-96.png','icon-ny-192.png','icon-ny-512.png','icon-ny-maskable-512.png','apple-touch-icon-ny.png'];
+const SHELL=['art58/orbi71.webp','manifest.webmanifest','icon-192.png','icon-512.png','icon-maskable-512.png','apple-touch-icon.png','badge-96.png','icon-ny-192.png','icon-ny-512.png','icon-ny-maskable-512.png','apple-touch-icon-ny.png'];
 // Event art and album cards load when selected. A missing
 // optional icon must not cancel installation or replace the last usable game.
 const home53=new URL('index.html',self.registration.scope).href;
@@ -17,10 +17,11 @@ self.addEventListener('install',e=>e.waitUntil((async()=>{
  const page=await fetch(home53,{cache:'no-cache'});
  if(!valid53(page,'page'))throw Error('Missing game page');
  await store.put(home53,page);
- await Promise.allSettled(SHELL.filter(s=>/\.(png|webmanifest)$/.test(s)).map(async file=>{
+ await Promise.allSettled(SHELL.filter(s=>/\.(png|webp|webmanifest)$/.test(s)).map(async file=>{
   const path=new URL(file,self.registration.scope).href;
   const r=await fetch(path,{cache:'no-cache'});
-  if(valid53(r,file.endsWith('.png')?'icon':'manifest'))await store.put(path,r)
+  if(!valid53(r,file.endsWith('.webmanifest')?'manifest':'icon'))return;
+  if(file.startsWith('art58/'))await (await caches.open(MEDIA58)).put(path,r);else await store.put(path,r)
  }));
  await self.skipWaiting()
 })()));
